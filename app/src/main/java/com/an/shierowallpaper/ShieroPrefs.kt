@@ -31,6 +31,13 @@ object ShieroPrefs {
     const val KEY_TILT = "tilt_enabled"
     const val KEY_LOCK_SLEEP = "lock_sleep_enabled"
     const val KEY_BATTERY_MOOD = "battery_mood_enabled"
+    const val KEY_CAT_NAME = "cat_name"
+    const val KEY_SHOW_CAPTION = "show_caption"
+    const val KEY_SCALE = "cat_scale"
+    const val KEY_CUSTOM_BG = "custom_bg"
+    const val KEY_CUSTOM_FUR = "custom_fur"
+    const val KEY_CUSTOM_IRIS = "custom_iris"
+    const val KEY_CUSTOM_ACCENT = "custom_accent"
 
     val PALETTES = listOf(
         ShieroPalette(
@@ -121,10 +128,33 @@ object ShieroPrefs {
 
     val FPS_OPTIONS = listOf(15, 30, 60)
 
+    val SCALE_OPTIONS = listOf(
+        "small" to "Small",
+        "normal" to "Normal",
+        "large" to "Large"
+    )
+
+    fun parseHexOrNull(raw: String?): Int? {
+        val clean = raw?.trim().orEmpty()
+        if (clean.isEmpty()) return null
+        val normalized = if (clean.startsWith("#")) clean else "#$clean"
+        if (normalized.length != 7 && normalized.length != 9) return null
+        return try {
+            Color.parseColor(normalized)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     fun getPalette(context: Context): ShieroPalette {
-        val key = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_PALETTE, "veyra") ?: "veyra"
-        return PALETTES.firstOrNull { it.key == key } ?: PALETTES.first()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val key = prefs.getString(KEY_PALETTE, "veyra") ?: "veyra"
+        val base = PALETTES.firstOrNull { it.key == key } ?: PALETTES.first()
+        val bg = parseHexOrNull(prefs.getString(KEY_CUSTOM_BG, null)) ?: base.bg
+        val fur = parseHexOrNull(prefs.getString(KEY_CUSTOM_FUR, null)) ?: base.fur
+        val iris = parseHexOrNull(prefs.getString(KEY_CUSTOM_IRIS, null)) ?: base.iris
+        val accent = parseHexOrNull(prefs.getString(KEY_CUSTOM_ACCENT, null)) ?: base.accent
+        return base.copy(bg = bg, pupil = bg, fur = fur, iris = iris, accent = accent)
     }
 
     fun getFxMode(context: Context): String =
@@ -134,6 +164,26 @@ object ShieroPrefs {
     fun getFpsCap(context: Context): Int =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_FPS, 30)
+
+    fun getScaleKey(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_SCALE, "normal") ?: "normal"
+
+    fun getScaleMultiplier(context: Context): Float = when (getScaleKey(context)) {
+        "small" -> 0.80f
+        "large" -> 1.14f
+        else -> 1.0f
+    }
+
+    fun getCatName(context: Context): String {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CAT_NAME, "Shiero")?.trim().orEmpty()
+        return if (raw.isEmpty()) "Shiero" else raw.take(18)
+    }
+
+    fun isShowCaption(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_SHOW_CAPTION, true)
 
     fun isTiltEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

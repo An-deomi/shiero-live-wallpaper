@@ -9,13 +9,16 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
 
@@ -40,6 +43,9 @@ class MainActivity : Activity() {
         val palette = ShieroPrefs.getPalette(this)
         val currentFx = ShieroPrefs.getFxMode(this)
         val currentFps = ShieroPrefs.getFpsCap(this)
+        val currentScale = ShieroPrefs.getScaleKey(this)
+        val catName = ShieroPrefs.getCatName(this)
+        val showCaption = ShieroPrefs.isShowCaption(this)
         val tiltOn = ShieroPrefs.isTiltEnabled(this)
         val lockSleepOn = ShieroPrefs.isLockSleepEnabled(this)
         val batteryMoodOn = ShieroPrefs.isBatteryMoodEnabled(this)
@@ -56,24 +62,24 @@ class MainActivity : Activity() {
 
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(44), dp(20), dp(36))
+            setPadding(dp(20), dp(44), dp(20), dp(40))
         }
 
         rootLayout.addView(TextView(this).apply {
-            text = "Shiero ASCII Wallpaper v2"
+            text = "$catName ASCII Wallpaper"
             textSize = 22f
             typeface = Typeface.MONOSPACE
             setTextColor(textColor)
         })
         rootLayout.addView(TextView(this).apply {
-            text = "Tap Shiero to pet him. Double-tap empty space to toss a bouncing yarn ball."
+            text = "Tap to pet. Double-tap empty space to toss a bouncing yarn ball."
             textSize = 13f
             setTextColor(mutedColor)
             setPadding(0, dp(6), 0, dp(20))
         })
 
         rootLayout.addView(Button(this).apply {
-            text = "Set Shiero as Live Wallpaper"
+            text = "Set as Live Wallpaper"
             isAllCaps = false
             textSize = 15f
             typeface = Typeface.MONOSPACE
@@ -87,7 +93,49 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = dp(24) }
         })
 
-        addSectionTitle("PALETTE", mutedColor)
+        // Cat Name section
+        addSectionTitle("CAT NAME", mutedColor)
+        val nameRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(18) }
+        }
+        val nameInput = EditText(this).apply {
+            setText(catName)
+            hint = "Shiero"
+            setHintTextColor(mutedColor)
+            setTextColor(textColor)
+            typeface = Typeface.MONOSPACE
+            textSize = 14f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            background = roundedBg(surfaceColor, borderColor, 10)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        }
+        nameRow.addView(nameInput)
+        nameRow.addView(Button(this).apply {
+            text = "Save"
+            isAllCaps = false
+            typeface = Typeface.MONOSPACE
+            setTextColor(palette.bg)
+            background = roundedBg(palette.accent, palette.accent, 10)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setOnClickListener {
+                val cleaned = nameInput.text.toString().trim().ifEmpty { "Shiero" }.take(18)
+                prefs.edit().putString(ShieroPrefs.KEY_CAT_NAME, cleaned).apply()
+                Toast.makeText(this@MainActivity, "Saved name: $cleaned", Toast.LENGTH_SHORT).show()
+                renderUI()
+            }
+        })
+        rootLayout.addView(nameRow)
+
+        // Palette section
+        addSectionTitle("PALETTE PRESET", mutedColor)
         val paletteRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -117,6 +165,61 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(paletteRow)
 
+        // Custom Hex Colors section
+        addSectionTitle("CUSTOM HEX COLORS (OPTIONAL)", mutedColor)
+        val bgInput = makeHexField("Background (e.g. #101216)", prefs.getString(ShieroPrefs.KEY_CUSTOM_BG, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        val furInput = makeHexField("Fur color (e.g. #C4B6A6)", prefs.getString(ShieroPrefs.KEY_CUSTOM_FUR, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        val irisInput = makeHexField("Eye color (e.g. #D8A85C)", prefs.getString(ShieroPrefs.KEY_CUSTOM_IRIS, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        val accentInput = makeHexField("Accent / Stars (e.g. #A6C4B5)", prefs.getString(ShieroPrefs.KEY_CUSTOM_ACCENT, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+
+        val colorBtnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(18) }
+        }
+        colorBtnRow.addView(Button(this).apply {
+            text = "Apply Colors"
+            isAllCaps = false
+            typeface = Typeface.MONOSPACE
+            setTextColor(palette.bg)
+            background = roundedBg(palette.accent, palette.accent, 10)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener {
+                prefs.edit()
+                    .putString(ShieroPrefs.KEY_CUSTOM_BG, bgInput.text.toString().trim())
+                    .putString(ShieroPrefs.KEY_CUSTOM_FUR, furInput.text.toString().trim())
+                    .putString(ShieroPrefs.KEY_CUSTOM_IRIS, irisInput.text.toString().trim())
+                    .putString(ShieroPrefs.KEY_CUSTOM_ACCENT, accentInput.text.toString().trim())
+                    .apply()
+                Toast.makeText(this@MainActivity, "Colors updated", Toast.LENGTH_SHORT).show()
+                renderUI()
+            }
+        })
+        colorBtnRow.addView(Button(this).apply {
+            text = "Reset"
+            isAllCaps = false
+            typeface = Typeface.MONOSPACE
+            setTextColor(textColor)
+            background = roundedBg(surfaceColor, borderColor, 10)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.6f)
+            setOnClickListener {
+                prefs.edit()
+                    .remove(ShieroPrefs.KEY_CUSTOM_BG)
+                    .remove(ShieroPrefs.KEY_CUSTOM_FUR)
+                    .remove(ShieroPrefs.KEY_CUSTOM_IRIS)
+                    .remove(ShieroPrefs.KEY_CUSTOM_ACCENT)
+                    .apply()
+                Toast.makeText(this@MainActivity, "Reset to preset colors", Toast.LENGTH_SHORT).show()
+                renderUI()
+            }
+        })
+        rootLayout.addView(colorBtnRow)
+
+        // Ambient FX section
         addSectionTitle("AMBIENT FX", mutedColor)
         val fxRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -147,6 +250,35 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(fxRow)
 
+        // Cat Size section
+        addSectionTitle("CAT SIZE", mutedColor)
+        val scaleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(18) }
+        }
+        ShieroPrefs.SCALE_OPTIONS.forEach { (key, label) ->
+            val selected = key == currentScale
+            scaleRow.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                typeface = Typeface.MONOSPACE
+                setTextColor(if (selected) palette.accent else textColor)
+                background = roundedBg(surfaceColor, if (selected) palette.accent else borderColor, 10)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+                setOnClickListener {
+                    prefs.edit().putString(ShieroPrefs.KEY_SCALE, key).apply()
+                    renderUI()
+                }
+            })
+        }
+        rootLayout.addView(scaleRow)
+
+        // FPS Cap section
         addSectionTitle("FPS CAP (BATTERY SAVER)", mutedColor)
         val fpsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -174,6 +306,9 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(fpsRow)
 
+        addToggleRow("Show Name / Mood Caption", showCaption, surfaceColor, borderColor, textColor) { checked ->
+            prefs.edit().putBoolean(ShieroPrefs.KEY_SHOW_CAPTION, checked).apply()
+        }
         addToggleRow("Tilt Eyes (Gyroscope / Gravity)", tiltOn, surfaceColor, borderColor, textColor) { checked ->
             prefs.edit().putBoolean(ShieroPrefs.KEY_TILT, checked).apply()
         }
@@ -186,6 +321,33 @@ class MainActivity : Activity() {
 
         scroll.addView(rootLayout)
         setContentView(scroll)
+    }
+
+    private fun makeHexField(
+        hintText: String,
+        initial: String,
+        surfaceColor: Int,
+        borderColor: Int,
+        textColor: Int,
+        mutedColor: Int
+    ): EditText {
+        val field = EditText(this).apply {
+            setText(initial)
+            hint = hintText
+            setHintTextColor(mutedColor)
+            setTextColor(textColor)
+            typeface = Typeface.MONOSPACE
+            textSize = 13f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            background = roundedBg(surfaceColor, borderColor, 10)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        rootLayout.addView(field)
+        return field
     }
 
     private fun addToggleRow(

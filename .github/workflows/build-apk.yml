@@ -27,17 +27,44 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Decode Release Keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Signed Release APK
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ShieroLiveWallpaper.apk
+
+      - name: Build Debug APK (Fallback when no signing secret is set)
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ShieroLiveWallpaper.apk
 
       - name: Upload Shiero APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShieroLiveWallpaper-v2-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ShieroLiveWallpaper-apk
+          path: ShieroLiveWallpaper.apk
 
       - name: Publish GitHub Release on version tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: ShieroLiveWallpaper.apk
+          generate_release_notes: true

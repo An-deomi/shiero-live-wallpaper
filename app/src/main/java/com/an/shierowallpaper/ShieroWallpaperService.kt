@@ -88,6 +88,9 @@ class ShieroWallpaperService : WallpaperService() {
         private var tiltEnabled = true
         private var lockSleepEnabled = true
         private var batteryMoodEnabled = true
+        private var catName = "Shiero"
+        private var showCaption = true
+        private var scaleMultiplier = 1.0f
 
         private var batteryPct = 100
         private var isCharging = false
@@ -212,6 +215,13 @@ class ShieroWallpaperService : WallpaperService() {
             tiltEnabled = ShieroPrefs.isTiltEnabled(this@ShieroWallpaperService)
             lockSleepEnabled = ShieroPrefs.isLockSleepEnabled(this@ShieroWallpaperService)
             batteryMoodEnabled = ShieroPrefs.isBatteryMoodEnabled(this@ShieroWallpaperService)
+            catName = ShieroPrefs.getCatName(this@ShieroWallpaperService)
+            showCaption = ShieroPrefs.isShowCaption(this@ShieroWallpaperService)
+            val newScale = ShieroPrefs.getScaleMultiplier(this@ShieroWallpaperService)
+            if (newScale != scaleMultiplier) {
+                scaleMultiplier = newScale
+                if (width > 0 && height > 0) updateGridMetrics()
+            }
             if (newFx != fxMode || particles.isEmpty()) {
                 fxMode = newFx
                 if (width > 0 && height > 0) initParticles()
@@ -230,17 +240,20 @@ class ShieroWallpaperService : WallpaperService() {
                 status == BatteryManager.BATTERY_STATUS_FULL
         }
 
+        private fun updateGridMetrics() {
+            val maxFontByW = (width * 0.90f) / (catCols * 0.62f)
+            val maxFontByH = (height * 0.56f) / (catRows * 1.18f)
+            fontSize = (min(maxFontByW, maxFontByH) * scaleMultiplier).coerceIn(12f, 52f)
+            paint.textSize = fontSize
+            cellW = paint.measureText("M")
+            cellH = fontSize * 1.18f
+        }
+
         override fun onSurfaceChanged(holder: SurfaceHolder?, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
             this.width = width
             this.height = height
-
-            val maxFontByW = (width * 0.90f) / (catCols * 0.62f)
-            val maxFontByH = (height * 0.56f) / (catRows * 1.18f)
-            fontSize = min(maxFontByW, maxFontByH).coerceIn(14f, 44f)
-            paint.textSize = fontSize
-            cellW = paint.measureText("M")
-            cellH = fontSize * 1.18f
+            updateGridMetrics()
             initParticles()
         }
 
@@ -804,20 +817,24 @@ class ShieroWallpaperService : WallpaperService() {
             paint.alpha = 255
 
             // Dynamic mood caption
-            paint.color = palette.whisker
-            paint.alpha = 120
-            val caption = when {
-                isSleeping && peekTimer > 0f -> "shiero heard you..."
-                isSleeping -> "z  z  z  ·  s h i e r o"
-                petTimer > 0f -> "~ purr... shiero likes that ~"
-                activeBall != null -> "o_o  catching yarn!"
-                isLowBattery -> "yawn... low battery (${batteryPct}%)"
-                isCozyCharging -> "⚡ recharging shiero (${batteryPct}%)"
-                else -> "s h i e r o"
+            if (showCaption) {
+                val lowerName = catName.lowercase()
+                val spacedName = lowerName.toCharArray().joinToString(" ")
+                paint.color = palette.whisker
+                paint.alpha = 120
+                val caption = when {
+                    isSleeping && peekTimer > 0f -> "$lowerName heard you..."
+                    isSleeping -> "z  z  z  ·  $spacedName"
+                    petTimer > 0f -> "~ purr... $lowerName likes that ~"
+                    activeBall != null -> "o_o  catching yarn!"
+                    isLowBattery -> "yawn... low battery (${batteryPct}%)"
+                    isCozyCharging -> "⚡ recharging $lowerName (${batteryPct}%)"
+                    else -> spacedName
+                }
+                val capW = paint.measureText(caption)
+                canvas.drawText(caption, originX + (catW - capW) * 0.5f, originY + (catRows + 1.5f) * cellH, paint)
+                paint.alpha = 255
             }
-            val capW = paint.measureText(caption)
-            canvas.drawText(caption, originX + (catW - capW) * 0.5f, originY + (catRows + 1.5f) * cellH, paint)
-            paint.alpha = 255
         }
     }
 }
