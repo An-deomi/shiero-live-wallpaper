@@ -11,11 +11,13 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -41,9 +43,13 @@ class MainActivity : Activity() {
     private fun renderUI() {
         val prefs = getSharedPreferences(ShieroPrefs.PREFS_NAME, Context.MODE_PRIVATE)
         val palette = ShieroPrefs.getPalette(this)
+        val currentCoat = ShieroPrefs.getCoatPattern(this)
+        val currentAcc = ShieroPrefs.getAccessory(this)
         val currentFx = ShieroPrefs.getFxMode(this)
         val currentFps = ShieroPrefs.getFpsCap(this)
         val currentScale = ShieroPrefs.getScaleKey(this)
+        val homeYPct = ShieroPrefs.getHomeYPct(this)
+        val lockYPct = ShieroPrefs.getLockYPct(this)
         val catName = ShieroPrefs.getCatName(this)
         val showCaption = ShieroPrefs.isShowCaption(this)
         val tiltOn = ShieroPrefs.isTiltEnabled(this)
@@ -62,20 +68,20 @@ class MainActivity : Activity() {
 
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(44), dp(20), dp(40))
+            setPadding(dp(20), dp(44), dp(20), dp(44))
         }
 
         rootLayout.addView(TextView(this).apply {
-            text = "$catName ASCII Wallpaper"
-            textSize = 22f
+            text = "$catName ASCII Wallpaper v2.2"
+            textSize = 21f
             typeface = Typeface.MONOSPACE
             setTextColor(textColor)
         })
         rootLayout.addView(TextView(this).apply {
-            text = "Tap to pet. Double-tap empty space to toss a bouncing yarn ball."
-            textSize = 13f
+            text = "Tap to pet · Double-tap empty space for yarn ball · Swipe pages for parallax."
+            textSize = 12.5f
             setTextColor(mutedColor)
-            setPadding(0, dp(6), 0, dp(20))
+            setPadding(0, dp(6), 0, dp(18))
         })
 
         rootLayout.addView(Button(this).apply {
@@ -93,7 +99,7 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = dp(24) }
         })
 
-        // Cat Name section
+        // Cat Name
         addSectionTitle("CAT NAME", mutedColor)
         val nameRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -134,53 +140,66 @@ class MainActivity : Activity() {
         })
         rootLayout.addView(nameRow)
 
-        // Palette section
-        addSectionTitle("PALETTE PRESET", mutedColor)
-        val paletteRow = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(18) }
+        // Coat Pattern
+        addSectionTitle("CAT COAT PATTERN", mutedColor)
+        addOptionList(ShieroPrefs.COAT_PATTERNS, currentCoat, palette, surfaceColor, borderColor, textColor) { key ->
+            prefs.edit().putString(ShieroPrefs.KEY_COAT, key).apply()
+            renderUI()
         }
-        ShieroPrefs.PALETTES.forEach { p ->
-            val selected = p.key == palette.key
-            paletteRow.addView(Button(this).apply {
-                text = if (selected) "●  ${p.name}" else "○  ${p.name}"
-                isAllCaps = false
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                typeface = Typeface.MONOSPACE
-                setTextColor(if (selected) palette.accent else textColor)
-                background = roundedBg(surfaceColor, if (selected) palette.accent else borderColor, 10)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-                setOnClickListener {
-                    prefs.edit().putString(ShieroPrefs.KEY_PALETTE, p.key).apply()
-                    renderUI()
-                }
-            })
-        }
-        rootLayout.addView(paletteRow)
 
-        // Custom Hex Colors section
-        addSectionTitle("CUSTOM HEX COLORS (OPTIONAL)", mutedColor)
-        val bgInput = makeHexField("Background (e.g. #101216)", prefs.getString(ShieroPrefs.KEY_CUSTOM_BG, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        // Accessories
+        addSectionTitle("ASCII ACCESSORY", mutedColor)
+        addOptionList(ShieroPrefs.ACCESSORIES, currentAcc, palette, surfaceColor, borderColor, textColor) { key ->
+            prefs.edit().putString(ShieroPrefs.KEY_ACCESSORY, key).apply()
+            renderUI()
+        }
+
+        // Palette Presets
+        addSectionTitle("PALETTE PRESET", mutedColor)
+        addOptionList(
+            ShieroPrefs.PALETTES.map { it.key to it.name },
+            palette.key,
+            palette,
+            surfaceColor,
+            borderColor,
+            textColor
+        ) { key ->
+            prefs.edit().putString(ShieroPrefs.KEY_PALETTE, key).apply()
+            renderUI()
+        }
+
+        // Tap-to-Pick Color Swatches + Hex Overrides
+        addSectionTitle("QUICK COLOR SWATCHES & CUSTOM HEX", mutedColor)
+        val bgInput = makeHexField("Background (e.g. #000000 for AMOLED)", prefs.getString(ShieroPrefs.KEY_CUSTOM_BG, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        addSwatchRow(ShieroPrefs.BG_SWATCHES, borderColor) { hex ->
+            prefs.edit().putString(ShieroPrefs.KEY_CUSTOM_BG, hex).apply()
+            renderUI()
+        }
         val furInput = makeHexField("Fur color (e.g. #C4B6A6)", prefs.getString(ShieroPrefs.KEY_CUSTOM_FUR, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        addSwatchRow(ShieroPrefs.FUR_SWATCHES, borderColor) { hex ->
+            prefs.edit().putString(ShieroPrefs.KEY_CUSTOM_FUR, hex).apply()
+            renderUI()
+        }
         val irisInput = makeHexField("Eye color (e.g. #D8A85C)", prefs.getString(ShieroPrefs.KEY_CUSTOM_IRIS, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
-        val accentInput = makeHexField("Accent / Stars (e.g. #A6C4B5)", prefs.getString(ShieroPrefs.KEY_CUSTOM_ACCENT, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        addSwatchRow(ShieroPrefs.IRIS_SWATCHES, borderColor) { hex ->
+            prefs.edit().putString(ShieroPrefs.KEY_CUSTOM_IRIS, hex).apply()
+            renderUI()
+        }
+        val accentInput = makeHexField("Accent / Accessories (e.g. #A6C4B5)", prefs.getString(ShieroPrefs.KEY_CUSTOM_ACCENT, "").orEmpty(), surfaceColor, borderColor, textColor, mutedColor)
+        addSwatchRow(ShieroPrefs.ACCENT_SWATCHES, borderColor) { hex ->
+            prefs.edit().putString(ShieroPrefs.KEY_CUSTOM_ACCENT, hex).apply()
+            renderUI()
+        }
 
         val colorBtnRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(18) }
+            ).apply { bottomMargin = dp(20) }
         }
         colorBtnRow.addView(Button(this).apply {
-            text = "Apply Colors"
+            text = "Apply Hex"
             isAllCaps = false
             typeface = Typeface.MONOSPACE
             setTextColor(palette.bg)
@@ -219,38 +238,23 @@ class MainActivity : Activity() {
         })
         rootLayout.addView(colorBtnRow)
 
-        // Ambient FX section
+        // Ambient FX
         addSectionTitle("AMBIENT FX", mutedColor)
-        val fxRow = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(18) }
+        addOptionList(ShieroPrefs.FX_MODES, currentFx, palette, surfaceColor, borderColor, textColor) { key ->
+            prefs.edit().putString(ShieroPrefs.KEY_FX, key).apply()
+            renderUI()
         }
-        ShieroPrefs.FX_MODES.forEach { (key, label) ->
-            val selected = key == currentFx
-            fxRow.addView(Button(this).apply {
-                text = if (selected) "●  $label" else "○  $label"
-                isAllCaps = false
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                typeface = Typeface.MONOSPACE
-                setTextColor(if (selected) palette.accent else textColor)
-                background = roundedBg(surfaceColor, if (selected) palette.accent else borderColor, 10)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8) }
-                setOnClickListener {
-                    prefs.edit().putString(ShieroPrefs.KEY_FX, key).apply()
-                    renderUI()
-                }
-            })
-        }
-        rootLayout.addView(fxRow)
 
-        // Cat Size section
+        // Vertical Position Sliders
+        addSectionTitle("VERTICAL POSITION (AVOID WIDGETS & CLOCK)", mutedColor)
+        addSliderRow("Home Screen Height", homeYPct, 25, 75, surfaceColor, borderColor, textColor, mutedColor) { pct ->
+            prefs.edit().putInt(ShieroPrefs.KEY_HOME_Y, pct).apply()
+        }
+        addSliderRow("Lock Screen Height", lockYPct, 35, 80, surfaceColor, borderColor, textColor, mutedColor) { pct ->
+            prefs.edit().putInt(ShieroPrefs.KEY_LOCK_Y, pct).apply()
+        }
+
+        // Cat Size
         addSectionTitle("CAT SIZE", mutedColor)
         val scaleRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -278,7 +282,7 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(scaleRow)
 
-        // FPS Cap section
+        // FPS Cap
         addSectionTitle("FPS CAP (BATTERY SAVER)", mutedColor)
         val fpsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -321,6 +325,107 @@ class MainActivity : Activity() {
 
         scroll.addView(rootLayout)
         setContentView(scroll)
+    }
+
+    private fun addOptionList(
+        options: List<Pair<String, String>>,
+        selectedKey: String,
+        palette: ShieroPalette,
+        surfaceColor: Int,
+        borderColor: Int,
+        textColor: Int,
+        onSelect: (String) -> Unit
+    ) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(18) }
+        }
+        options.forEach { (key, label) ->
+            val selected = key == selectedKey
+            box.addView(Button(this).apply {
+                text = if (selected) "●  $label" else "○  $label"
+                isAllCaps = false
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                typeface = Typeface.MONOSPACE
+                setTextColor(if (selected) palette.accent else textColor)
+                background = roundedBg(surfaceColor, if (selected) palette.accent else borderColor, 10)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener { onSelect(key) }
+            })
+        }
+        rootLayout.addView(box)
+    }
+
+    private fun addSwatchRow(hexList: List<String>, borderColor: Int, onPick: (String) -> Unit) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        hexList.forEach { hex ->
+            val dot = View(this).apply {
+                background = roundedBg(Color.parseColor(hex), borderColor, 16)
+                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                    marginEnd = dp(10)
+                }
+                setOnClickListener { onPick(hex) }
+            }
+            row.addView(dot)
+        }
+        rootLayout.addView(row)
+    }
+
+    private fun addSliderRow(
+        label: String,
+        current: Int,
+        minVal: Int,
+        maxVal: Int,
+        surfaceColor: Int,
+        borderColor: Int,
+        textColor: Int,
+        mutedColor: Int,
+        onChanged: (Int) -> Unit
+    ) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(surfaceColor, borderColor, 12)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        val title = TextView(this).apply {
+            text = "$label: ${current}%"
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            setTextColor(textColor)
+        }
+        val bar = SeekBar(this).apply {
+            max = maxVal - minVal
+            progress = (current - minVal).coerceIn(0, maxVal - minVal)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    val v = minVal + progress
+                    title.text = "$label: ${v}%"
+                    if (fromUser) onChanged(v)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        box.addView(title)
+        box.addView(bar)
+        rootLayout.addView(box)
     }
 
     private fun makeHexField(

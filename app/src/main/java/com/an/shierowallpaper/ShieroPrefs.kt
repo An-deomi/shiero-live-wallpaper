@@ -26,6 +26,8 @@ data class ShieroPalette(
 object ShieroPrefs {
     const val PREFS_NAME = "shiero_wallpaper_prefs"
     const val KEY_PALETTE = "palette"
+    const val KEY_COAT = "coat_pattern"
+    const val KEY_ACCESSORY = "accessory"
     const val KEY_FX = "fx_mode"
     const val KEY_FPS = "fps_cap"
     const val KEY_TILT = "tilt_enabled"
@@ -34,6 +36,8 @@ object ShieroPrefs {
     const val KEY_CAT_NAME = "cat_name"
     const val KEY_SHOW_CAPTION = "show_caption"
     const val KEY_SCALE = "cat_scale"
+    const val KEY_HOME_Y = "home_y_pct"
+    const val KEY_LOCK_Y = "lock_y_pct"
     const val KEY_CUSTOM_BG = "custom_bg"
     const val KEY_CUSTOM_FUR = "custom_fur"
     const val KEY_CUSTOM_IRIS = "custom_iris"
@@ -118,10 +122,29 @@ object ShieroPrefs {
         )
     )
 
+    val COAT_PATTERNS = listOf(
+        "tabby" to "Tabby (Shiero)",
+        "void" to "Void (Black Cat)",
+        "tuxedo" to "Tuxedo",
+        "calico" to "Calico"
+    )
+
+    val ACCESSORIES = listOf(
+        "none" to "None",
+        "headphones" to "Headphones",
+        "glasses" to "Glasses",
+        "beanie" to "Beanie",
+        "crown" to "Crown",
+        "wizard" to "Wizard Hat"
+    )
+
     val FX_MODES = listOf(
         "auto" to "Time-of-Day Sky",
         "stars" to "Night Stars",
+        "snow" to "Winter Snow",
         "rain" to "Soft Rain",
+        "sakura" to "Sakura Petals",
+        "matrix" to "Matrix Rain",
         "fireflies" to "Fireflies",
         "minimal" to "Minimal"
     )
@@ -133,6 +156,11 @@ object ShieroPrefs {
         "normal" to "Normal",
         "large" to "Large"
     )
+
+    val BG_SWATCHES = listOf("#000000", "#101216", "#131017", "#0E1310", "#120F0C", "#0D1520")
+    val FUR_SWATCHES = listOf("#C4B6A6", "#E6DED3", "#D89A64", "#8A8F99", "#4B505C", "#F0E6EE")
+    val IRIS_SWATCHES = listOf("#D8A85C", "#7CC98E", "#75B8E6", "#C88EE0", "#E88B9C", "#F2D16B")
+    val ACCENT_SWATCHES = listOf("#A6C4B5", "#D9A7B8", "#9EC49F", "#DEB068", "#7FB4E0", "#B99CE6")
 
     fun parseHexOrNull(raw: String?): Int? {
         val clean = raw?.trim().orEmpty()
@@ -157,6 +185,14 @@ object ShieroPrefs {
         return base.copy(bg = bg, pupil = bg, fur = fur, iris = iris, accent = accent)
     }
 
+    fun getCoatPattern(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COAT, "tabby") ?: "tabby"
+
+    fun getAccessory(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ACCESSORY, "none") ?: "none"
+
     fun getFxMode(context: Context): String =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_FX, "auto") ?: "auto"
@@ -174,6 +210,14 @@ object ShieroPrefs {
         "large" -> 1.14f
         else -> 1.0f
     }
+
+    fun getHomeYPct(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_HOME_Y, 50).coerceIn(25, 75)
+
+    fun getLockYPct(context: Context): Int =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getInt(KEY_LOCK_Y, 63).coerceIn(35, 80)
 
     fun getCatName(context: Context): String {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
