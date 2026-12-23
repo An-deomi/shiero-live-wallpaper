@@ -53,15 +53,18 @@ class ShieroWallpaperService : WallpaperService() {
         var glyph: String
     )
 
-    private data class YarnBall(
+    private data class ActiveToy(
+        val type: String, // "yarn", "laser", "fish"
         var x: Float,
         var y: Float,
         var vx: Float,
         var vy: Float,
-        var life: Float
+        var life: Float,
+        var targetX: Float = x,
+        var targetY: Float = y,
+        var hopTimer: Float = 0f,
+        var phase: Float = 0f
     )
-
-    private data class TailSegment(val row: Int, val col: Int, val text: String)
 
     inner class ShieroEngine : Engine(), SensorEventListener, SharedPreferences.OnSharedPreferenceChangeListener {
 
@@ -71,6 +74,9 @@ class ShieroWallpaperService : WallpaperService() {
             textAlign = Paint.Align.LEFT
         }
         private val bgPaint = Paint()
+        private val scanlinePaint = Paint().apply {
+            strokeWidth = 1.5f
+        }
 
         private var keyguardManager: KeyguardManager? = null
         private var sensorManager: SensorManager? = null
@@ -84,9 +90,13 @@ class ShieroWallpaperService : WallpaperService() {
         private var fontSize = 20f
 
         private var palette = ShieroPrefs.PALETTES.first()
+        private var companionStyle = "shiero"
         private var coatPattern = "tabby"
         private var accessory = "none"
         private var fxMode = "auto"
+        private var toyMode = "yarn"
+        private var crtEnabled = false
+        private var parallaxEnabled = true
         private var fpsCap = 30
         private var tiltEnabled = true
         private var lockSleepEnabled = true
@@ -147,7 +157,7 @@ class ShieroWallpaperService : WallpaperService() {
         private var nextZAt = 0L
         private var nextSparkAt = 0L
 
-        private var yarnBall: YarnBall? = null
+        private var activeToy: ActiveToy? = null
 
         private val catBounds = RectF()
         private val particles = mutableListOf<Particle>()
@@ -156,81 +166,8 @@ class ShieroWallpaperService : WallpaperService() {
 
         private var lastFrameMs = SystemClock.uptimeMillis()
 
-        private val catArt = arrayOf(
-            "        /\\                        /\\            ",
-            "       /  \\                      /  \\           ",
-            "      / /\\ \\                    / /\\ \\          ",
-            "     / /::\\ \\    _..----.._    / /::\\ \\         ",
-            "    | |::::\\ `--'  \\\\||//  '--` /::::| |        ",
-            "    | |:::::\\     \\\\\\||///     /:::::| |        ",
-            "   /   \\:::::`-..__\\\\||//__..-':::::/   \\       ",
-            "  /  ~~ `-.          ||          .-' ~~  \\      ",
-            " |  ~~~    \\                    /    ~~~  |     ",
-            " | ~~~      |                  |      ~~~ |     ",
-            " |  ~~    .-----.          .-----.    ~~  |     ",
-            " |   ~   /       \\        /       \\   ~   |     ",
-            " |      |         |      |         |      |     ",
-            " |   ~   \\       /        \\       /   ~   |     ",
-            " |  ~~    '-----'    /\\    '-----'    ~~  |     ",
-            "  \\  ~~~            \\  /            ~~~  /      ",
-            "---\\  ~~             \\/             ~~  /---    ",
-            " ---\\   ~       \\    ||    /       ~   /---     ",
-            "  ---\\           `--'  `--'           /---      ",
-            "      `.            ~~~~            .'          ",
-            "        `-.  `-.____________.-'  .-'            ",
-            "          /  ~~  \\        /  ~~  \\              ",
-            "         /  ~~~   `------'   ~~~  \\             ",
-            "        |   ~~   |        |   ~~   |            ",
-            "        |  ~~~   |   ||   |   ~~~  |            "
-        )
-
-
-        private val loafArt = arrayOf(
-            "             _..----.._                     ",
-            "        /\\.-'  \\\\||//  '-.  /\\              ",
-            "       /  \\    \\\\\\||///   \\/  \\             ",
-            "      | :: \\_..__||__..__/ :: |             ",
-            "     /  ~~                   ~~ \\           ",
-            "    |  ~~~   ___      ___   ~~~  |          ",
-            "    |  ~~   `---' /\\ `---'   ~~  |          ",
-            "   --\\  ~        \\  /        ~  /--         ",
-            "    --\\   ~   \\   \\/   /   ~   /--          ",
-            "      .`-._    `--'`--'    _.-'.            ",
-            "     /  ~~~`-.__________. -'~~~  \\   .~.    ",
-            "    |   ~~~~    ~~~~~~    ~~~~    | / ~ )   ",
-            "    |  ~~~~~   ~~~~~~~~   ~~~~~   || ~ /    ",
-            "    |   ~~~~  (  )  (  )  ~~~~    |_/ ~/    ",
-            "     \\________(__)__(__)_________/____/     "
-        )
-
-        private val peekerArt = arrayOf(
-            "        /\\                        /\\            ",
-            "       /  \\                      /  \\           ",
-            "      / /\\ \\                    / /\\ \\          ",
-            "     / /::\\ \\    _..----.._    / /::\\ \\         ",
-            "    | |::::\\ `--'  \\\\||//  '--` /::::| |        ",
-            "    | |:::::\\     \\\\\\||///     /:::::| |        ",
-            "   /   \\:::::`-..__\\\\||//__..-':::::/   \\       ",
-            "  /  ~~ `-.          ||          .-' ~~  \\      ",
-            " |  ~~~    \\                    /    ~~~  |     ",
-            " | ~~~      |                  |      ~~~ |     ",
-            " |  ~~    .-----.          .-----.    ~~  |     ",
-            " |   ~   /       \\        /       \\   ~   |     ",
-            " |      |         |      |         |      |     ",
-            " |   ~   \\       /        \\       /   ~   |     ",
-            " |  ~~    '-----'    /\\    '-----'    ~~  |     "
-        )
-
-        private val catRows = catArt.size
-        private val catCols = catArt[0].length
-
-        private val tailSegments = listOf(
-            TailSegment(19, 42, "  .~."),
-            TailSegment(20, 41, " / ~ )"),
-            TailSegment(21, 40, "| ~ /"),
-            TailSegment(22, 38, "_/ ~/"),
-            TailSegment(23, 36, "\\___/")
-        )
+        private val catRows = ShieroArt.shieroCat.size
+        private val catCols = ShieroArt.shieroCat[0].length
 
         private val drawRunnable = object : Runnable {
             override fun run() {
@@ -274,9 +211,17 @@ class ShieroWallpaperService : WallpaperService() {
 
         private fun reloadPrefs() {
             palette = ShieroPrefs.getPalette(this@ShieroWallpaperService)
+            companionStyle = ShieroPrefs.getCompanion(this@ShieroWallpaperService)
             coatPattern = ShieroPrefs.getCoatPattern(this@ShieroWallpaperService)
             accessory = ShieroPrefs.getAccessory(this@ShieroWallpaperService)
             val newFx = ShieroPrefs.getFxMode(this@ShieroWallpaperService)
+            toyMode = ShieroPrefs.getToyMode(this@ShieroWallpaperService)
+            crtEnabled = ShieroPrefs.isCrtEnabled(this@ShieroWallpaperService)
+            parallaxEnabled = ShieroPrefs.isParallaxEnabled(this@ShieroWallpaperService)
+            if (!parallaxEnabled) {
+                targetSwipeOffsetX = 0f
+                swipeGlanceX = 0f
+            }
             fpsCap = ShieroPrefs.getFpsCap(this@ShieroWallpaperService)
             tiltEnabled = ShieroPrefs.isTiltEnabled(this@ShieroWallpaperService)
             lockSleepEnabled = ShieroPrefs.isLockSleepEnabled(this@ShieroWallpaperService)
@@ -338,6 +283,11 @@ class ShieroWallpaperService : WallpaperService() {
             yPixelOffset: Int
         ) {
             super.onOffsetsChanged(xOffset, yOffset, xOffsetStep, yOffsetStep, xPixelOffset, yPixelOffset)
+            if (!parallaxEnabled) {
+                targetSwipeOffsetX = 0f
+                swipeGlanceX = 0f
+                return
+            }
             val delta = xOffset - lastPageX
             lastPageX = xOffset
             targetSwipeOffsetX = (0.5f - xOffset) * (width * 0.08f)
@@ -398,9 +348,7 @@ class ShieroWallpaperService : WallpaperService() {
                     } else if (catBounds.contains(event.x, event.y)) {
                         triggerPet(event.x, event.y)
                     } else if (isDoubleTap) {
-                        val vx = (if (Random.nextBoolean()) 1f else -1f) * (240f + Random.nextFloat() * 140f)
-                        val vy = -260f - Random.nextFloat() * 140f
-                        yarnBall = YarnBall(event.x, event.y, vx, vy, 9.0f)
+                        spawnToy(event.x, event.y)
                     } else if (blinkDir == 0) {
                         blinkDir = 1
                     }
@@ -413,6 +361,39 @@ class ShieroWallpaperService : WallpaperService() {
                 }
             }
             super.onTouchEvent(event)
+        }
+
+        private fun spawnToy(x: Float, y: Float) {
+            activeToy = when (toyMode) {
+                "laser" -> ActiveToy(
+                    type = "laser",
+                    x = x,
+                    y = y,
+                    vx = 0f,
+                    vy = 0f,
+                    life = 10.0f,
+                    targetX = (width * (0.15f + Random.nextFloat() * 0.70f)),
+                    targetY = (height * (0.18f + Random.nextFloat() * 0.62f)),
+                    hopTimer = 0.6f
+                )
+                "fish" -> ActiveToy(
+                    type = "fish",
+                    x = x,
+                    y = y,
+                    vx = (if (Random.nextBoolean()) 1f else -1f) * (120f + Random.nextFloat() * 60f),
+                    vy = 0f,
+                    life = 10.0f,
+                    phase = Random.nextFloat() * 6.28f
+                )
+                else -> ActiveToy(
+                    type = "yarn",
+                    x = x,
+                    y = y,
+                    vx = (if (Random.nextBoolean()) 1f else -1f) * (240f + Random.nextFloat() * 140f),
+                    vy = -260f - Random.nextFloat() * 140f,
+                    life = 9.0f
+                )
+            }
         }
 
         private fun triggerPet(cx: Float, cy: Float) {
@@ -510,8 +491,9 @@ class ShieroWallpaperService : WallpaperService() {
                         initParticles(isLockedNow)
                     }
                     drawBackground(canvas, dt, isLockedNow)
-                    if (!isLockedNow) updateAndDrawYarnBall(canvas, dt)
+                    if (!isLockedNow) updateAndDrawToy(canvas, dt)
                     drawShiero(canvas, dt, timeSec, now, isLockedNow)
+                    if (crtEnabled) drawCrtScanlines(canvas)
                 }
             } finally {
                 if (canvas != null) {
@@ -523,52 +505,99 @@ class ShieroWallpaperService : WallpaperService() {
             }
         }
 
-        private fun updateAndDrawYarnBall(canvas: Canvas, dt: Float) {
-            val ball = yarnBall ?: return
-            ball.life -= dt
-            if (ball.life <= 0f) {
-                yarnBall = null
+        private fun drawCrtScanlines(canvas: Canvas) {
+            scanlinePaint.color = if (palette.isLight) Color.argb(14, 0, 0, 0) else Color.argb(30, 0, 0, 0)
+            var y = 0f
+            while (y < height) {
+                canvas.drawLine(0f, y, width.toFloat(), y, scanlinePaint)
+                y += 5f
+            }
+        }
+
+        private fun updateAndDrawToy(canvas: Canvas, dt: Float) {
+            val toy = activeToy ?: return
+            toy.life -= dt
+            if (toy.life <= 0f) {
+                activeToy = null
                 return
             }
-            ball.vy += 420f * dt
-            ball.x += ball.vx * dt
-            ball.y += ball.vy * dt
-
-            // Paw swipe when the yarn ball enters Shiero's reach!
-            if (catBounds.contains(ball.x, ball.y) && pawBatTimer <= 0f) {
-                ball.vy = -340f - Random.nextFloat() * 100f
-                ball.vx = (if (ball.x < catBounds.centerX()) -1f else 1f) * (240f + Random.nextFloat() * 140f)
-                pawBatTimer = 0.55f
-                pawBatX = ball.x
-                pawBatY = ball.y
-                hearts.add(
-                    FloatingGlyph(ball.x, ball.y - cellH, 0f, -60f, 0.8f, "✦")
-                )
-            }
-
-            val marginX = cellW * 2f
+            val marginX = cellW * 2.5f
             val marginTop = cellH * 3f
             val marginBottom = height - cellH * 3f
-            if (ball.x < marginX) {
-                ball.x = marginX
-                ball.vx = abs(ball.vx) * 0.85f
-            } else if (ball.x > width - marginX) {
-                ball.x = width - marginX
-                ball.vx = -abs(ball.vx) * 0.85f
-            }
-            if (ball.y < marginTop) {
-                ball.y = marginTop
-                ball.vy = abs(ball.vy) * 0.85f
-            } else if (ball.y > marginBottom) {
-                ball.y = marginBottom
-                ball.vy = -abs(ball.vy) * 0.78f
-                ball.vx *= 0.94f
-            }
+            val alpha = (min(1f, toy.life) * 255).toInt().coerceIn(0, 255)
 
-            paint.color = palette.heart
-            paint.alpha = (min(1f, ball.life) * 255).toInt().coerceIn(0, 255)
-            canvas.drawText("◉", ball.x, ball.y, paint)
-            paint.alpha = 255
+            when (toy.type) {
+                "laser" -> {
+                    toy.hopTimer -= dt
+                    if (toy.hopTimer <= 0f) {
+                        toy.targetX = marginX + Random.nextFloat() * max(10f, width - marginX * 2f)
+                        toy.targetY = marginTop + Random.nextFloat() * max(10f, marginBottom - marginTop)
+                        toy.hopTimer = 0.7f + Random.nextFloat() * 0.7f
+                    }
+                    toy.x += (toy.targetX - toy.x) * min(1f, dt * 8.5f)
+                    toy.y += (toy.targetY - toy.y) * min(1f, dt * 8.5f)
+
+                    paint.color = Color.parseColor("#FF4B5C")
+                    paint.alpha = (alpha * 0.35f).toInt()
+                    canvas.drawText("◎", toy.x - cellW * 0.3f, toy.y, paint)
+                    paint.alpha = alpha
+                    canvas.drawText("●", toy.x, toy.y, paint)
+                    paint.alpha = 255
+                }
+                "fish" -> {
+                    toy.phase += dt * 3.4f
+                    toy.x += toy.vx * dt
+                    toy.y += sin(toy.phase) * 45f * dt
+                    if (toy.x < marginX) {
+                        toy.x = marginX
+                        toy.vx = abs(toy.vx)
+                    } else if (toy.x > width - marginX * 3f) {
+                        toy.x = width - marginX * 3f
+                        toy.vx = -abs(toy.vx)
+                    }
+                    toy.y = toy.y.coerceIn(marginTop, marginBottom)
+                    val fishGlyph = if (toy.vx >= 0f) "><(((º>" else "<º)))><"
+                    paint.color = palette.accent
+                    paint.alpha = alpha
+                    canvas.drawText(fishGlyph, toy.x, toy.y, paint)
+                    paint.alpha = 255
+                }
+                else -> {
+                    toy.vy += 420f * dt
+                    toy.x += toy.vx * dt
+                    toy.y += toy.vy * dt
+
+                    if (catBounds.contains(toy.x, toy.y) && pawBatTimer <= 0f) {
+                        toy.vy = -340f - Random.nextFloat() * 100f
+                        toy.vx = (if (toy.x < catBounds.centerX()) -1f else 1f) * (240f + Random.nextFloat() * 140f)
+                        pawBatTimer = 0.55f
+                        pawBatX = toy.x
+                        pawBatY = toy.y
+                        hearts.add(FloatingGlyph(toy.x, toy.y - cellH, 0f, -60f, 0.8f, "✦"))
+                    }
+
+                    if (toy.x < marginX) {
+                        toy.x = marginX
+                        toy.vx = abs(toy.vx) * 0.85f
+                    } else if (toy.x > width - marginX) {
+                        toy.x = width - marginX
+                        toy.vx = -abs(toy.vx) * 0.85f
+                    }
+                    if (toy.y < marginTop) {
+                        toy.y = marginTop
+                        toy.vy = abs(toy.vy) * 0.85f
+                    } else if (toy.y > marginBottom) {
+                        toy.y = marginBottom
+                        toy.vy = -abs(toy.vy) * 0.78f
+                        toy.vx *= 0.94f
+                    }
+
+                    paint.color = palette.heart
+                    paint.alpha = alpha
+                    canvas.drawText("◉", toy.x, toy.y, paint)
+                    paint.alpha = 255
+                }
+            }
         }
 
         private fun drawBackground(canvas: Canvas, dt: Float, isLocked: Boolean) {
@@ -686,78 +715,11 @@ class ShieroWallpaperService : WallpaperService() {
             paint.alpha = 255
         }
 
-        private fun getCharColor(ch: Char, row: Int, col: Int): Int {
-            if (ch == ':') return palette.earInner
-            if (row == 14 && (col == 21 || col == 22)) return palette.nose
-            if (row == 15 && (col == 20 || col == 23)) return palette.nose
-            if (row == 16 && (col == 21 || col == 22)) return palette.nose
-            if (row in 16..18 && (col <= 5 || col >= 41) && ch == '-') return palette.whisker
-
-            return when (coatPattern) {
-                "void" -> {
-                    if (ch == '~') Color.parseColor("#2A2E38")
-                    else Color.parseColor("#474E5E")
-                }
-                "tuxedo" -> {
-                    val isWhiteBib = (row in 16..24 && col in 15..29)
-                    if (isWhiteBib) Color.parseColor("#E8ECEF")
-                    else Color.parseColor("#4D5566")
-                }
-                "calico" -> {
-                    val gingerPatch = (row <= 8 && col <= 19) || (row in 15..22 && col >= 30)
-                    val darkPatch = (row <= 8 && col >= 28) || (row in 16..23 && col <= 14)
-                    when {
-                        gingerPatch -> Color.parseColor("#D48A5C")
-                        darkPatch -> Color.parseColor("#635D66")
-                        else -> Color.parseColor("#EAE2D6")
-                    }
-                }
-                else -> {
-                    // Tabby (Shiero)
-                    if (ch == '~') palette.stripe
-                    else if (row in 4..7 && (ch == '\\' || ch == '|' || ch == '/') && col in 16..30) palette.stripe
-                    else palette.fur
-                }
-            }
-        }
-
         private fun drawAccessory(canvas: Canvas, originX: Float, originY: Float) {
             paint.alpha = 255
-            when (accessory) {
-                "headphones" -> {
-                    paint.color = palette.accent
-                    canvas.drawText("   .-----------------------.   ", originX + 6 * cellW, originY + 1 * cellH, paint)
-                    canvas.drawText(" /                           \\ ", originX + 6 * cellW, originY + 2 * cellH, paint)
-                    canvas.drawText("[#]", originX - 1 * cellW, originY + 11 * cellH, paint)
-                    canvas.drawText("[#]", originX - 1 * cellW, originY + 12 * cellH, paint)
-                    canvas.drawText("[#]", originX + 43 * cellW, originY + 11 * cellH, paint)
-                    canvas.drawText("[#]", originX + 43 * cellW, originY + 12 * cellH, paint)
-                }
-                "glasses" -> {
-                    paint.color = palette.accent
-                    canvas.drawText("=========", originX + 9 * cellW, originY + 10 * cellH, paint)
-                    canvas.drawText("---", originX + 20 * cellW, originY + 11 * cellH, paint)
-                    canvas.drawText("=========", originX + 26 * cellW, originY + 10 * cellH, paint)
-                }
-                "beanie" -> {
-                    paint.color = palette.accent
-                    canvas.drawText("  .---.  ", originX + 17 * cellW, originY + 0 * cellH, paint)
-                    canvas.drawText(" /~~~~~\\ ", originX + 17 * cellW, originY + 1 * cellH, paint)
-                    canvas.drawText("[=======]", originX + 17 * cellW, originY + 2 * cellH, paint)
-                }
-                "crown" -> {
-                    paint.color = palette.iris
-                    canvas.drawText("  ^  ^  ^  ", originX + 16 * cellW, originY + 0 * cellH, paint)
-                    canvas.drawText(" / \\/ \\/ \\ ", originX + 16 * cellW, originY + 1 * cellH, paint)
-                    canvas.drawText(" [=======] ", originX + 16 * cellW, originY + 2 * cellH, paint)
-                }
-                "wizard" -> {
-                    paint.color = palette.accent
-                    canvas.drawText("    /\\    ", originX + 17 * cellW, originY - 1 * cellH, paint)
-                    canvas.drawText("   / *\\   ", originX + 17 * cellW, originY + 0 * cellH, paint)
-                    canvas.drawText("  /____\\  ", originX + 17 * cellW, originY + 1 * cellH, paint)
-                    canvas.drawText(" ~~~~~~~~ ", originX + 17 * cellW, originY + 2 * cellH, paint)
-                }
+            paint.color = if (accessory == "crown") palette.iris else palette.accent
+            ShieroArt.getAccessoryOverlays(accessory).forEach { (rOff, cOff, text) ->
+                canvas.drawText(text, originX + cOff * cellW, originY + rOff * cellH, paint)
             }
         }
 
@@ -840,6 +802,7 @@ class ShieroWallpaperService : WallpaperService() {
         }
 
         private fun drawLockLoaf(canvas: Canvas, dt: Float, timeSec: Float, now: Long) {
+            val loafArt = ShieroArt.loafArt
             val rows = loafArt.size
             val cols = loafArt[0].length
             val loafW = cols * cellW
@@ -855,14 +818,13 @@ class ShieroWallpaperService : WallpaperService() {
                 for (c in line.indices) {
                     val ch = line[c]
                     if (ch == ' ') continue
-                    paint.color = getCharColor(ch, r, c)
+                    paint.color = ShieroArt.getCharColor(ch, r, c, palette, coatPattern, companionStyle)
                     paint.alpha = furAlpha
                     canvas.drawText(ch.toString(), originX + c * cellW, originY + r * cellH, paint)
                 }
             }
             paint.alpha = 255
 
-            // Peek one sleepy amber eye open if tapped on lock screen!
             if (peekTimer > 0f) {
                 paint.color = palette.iris
                 canvas.drawText("▓█▓", originX + 12f * cellW, originY + 5.6f * cellH, paint)
@@ -902,6 +864,7 @@ class ShieroWallpaperService : WallpaperService() {
         }
 
         private fun drawLockPeeker(canvas: Canvas, dt: Float, timeSec: Float) {
+            val peekerArt = ShieroArt.peekerArt
             val rows = peekerArt.size
             val cols = peekerArt[0].length
             val peekW = cols * cellW
@@ -917,14 +880,13 @@ class ShieroWallpaperService : WallpaperService() {
                 for (c in line.indices) {
                     val ch = line[c]
                     if (ch == ' ') continue
-                    paint.color = getCharColor(ch, r, c)
+                    paint.color = ShieroArt.getCharColor(ch, r, c, palette, coatPattern, companionStyle)
                     paint.alpha = furAlpha
                     canvas.drawText(ch.toString(), originX + c * cellW, originY + r * cellH, paint)
                 }
             }
             paint.alpha = 255
 
-            // Glowing eyes peeking from bottom edge, following phone tilt!
             targetLookX = if (tiltEnabled) tiltX else sin(timeSec * 0.5f) * 0.6f
             targetLookY = if (tiltEnabled) tiltY else -0.25f
             lookX += (targetLookX - lookX) * min(1f, dt * 8f)
@@ -977,21 +939,18 @@ class ShieroWallpaperService : WallpaperService() {
 
             val targetRatio = if (isSleeping) lockYRatio else homeYRatio
             yOffsetRatio += (targetRatio - yOffsetRatio) * min(1f, dt * 6f)
-            swipeOffsetX += (targetSwipeOffsetX - swipeOffsetX) * min(1f, dt * 7f)
+            val effectiveTargetSwipe = if (parallaxEnabled) targetSwipeOffsetX else 0f
+            swipeOffsetX += (effectiveTargetSwipe - swipeOffsetX) * min(1f, dt * 7f)
             swipeGlanceX *= max(0f, 1f - dt * 2.5f)
 
-            if (!isSleeping) peekTimer = 0f
-            if (peekTimer > 0f) peekTimer = max(0f, peekTimer - dt)
             if (pawBatTimer > 0f) pawBatTimer = max(0f, pawBatTimer - dt)
 
-            // Occasional idle yawn
-            if (!isSleeping && yarnBall == null && now >= nextYawnAt) {
+            if (!isSleeping && activeToy == null && now >= nextYawnAt) {
                 yawnTimer = 1.4f
                 nextYawnAt = now + (if (isLowBattery) 11000L else 24000L) + Random.nextLong(14000L)
             }
             if (yawnTimer > 0f) yawnTimer = max(0f, yawnTimer - dt)
 
-            // Occasional ear flick
             if (now >= nextEarFlickAt) {
                 earFlickTimer = 0.25f
                 earFlickSide = if (Random.nextBoolean()) -1 else 1
@@ -999,6 +958,7 @@ class ShieroWallpaperService : WallpaperService() {
             }
             if (earFlickTimer > 0f) earFlickTimer = max(0f, earFlickTimer - dt)
 
+            val art = ShieroArt.getMainArt(companionStyle)
             val catW = catCols * cellW
             val catH = catRows * cellH
             val breatheSpeed = if (isSleeping || isLowBattery) 1.05f else 1.7f
@@ -1013,10 +973,10 @@ class ShieroWallpaperService : WallpaperService() {
             val faceCenterY = originY + 12f * cellH
             val idleSec = (now - lastTouchMs) / 1000f
 
-            val activeBall = yarnBall
-            if (activeBall != null && !isSleeping) {
-                val dx = activeBall.x - faceCenterX
-                val dy = activeBall.y - faceCenterY
+            val toy = activeToy
+            if (toy != null && !isSleeping) {
+                val dx = toy.x - faceCenterX
+                val dy = toy.y - faceCenterY
                 val dist = hypot(dx, dy)
                 val maxDist = min(width, height) * 0.42f
                 val norm = min(1f, dist / max(80f, maxDist))
@@ -1024,7 +984,7 @@ class ShieroWallpaperService : WallpaperService() {
                 targetLookX = cos(angle) * norm
                 targetLookY = sin(angle) * norm
                 dilation += (1f - dilation) * min(1f, dt * 8f)
-            } else if (abs(swipeGlanceX) > 0.12f && !isSleeping) {
+            } else if (parallaxEnabled && abs(swipeGlanceX) > 0.12f && !isSleeping) {
                 targetLookX = swipeGlanceX
                 targetLookY = 0f
                 dilation += (0f - dilation) * min(1f, dt * 4f)
@@ -1072,20 +1032,19 @@ class ShieroWallpaperService : WallpaperService() {
             if (petTimer > 0f) petTimer = max(0f, petTimer - dt)
 
             val twitch = if (sin(timeSec * 2.8f) > 0.94f) sin(timeSec * 28f) * 2.5f else 0f
+            val furAlpha = if (isSleeping && lockAmoledDim) 185 else 255
 
-            for (r in 0 until catRows) {
-                val line = catArt[r]
+            for (r in art.indices) {
+                val line = art[r]
                 val rowShiftY = if (r >= 20) sin(timeSec * 1.7f - 0.5f) * (cellH * 0.12f) else 0f
                 for (c in line.indices) {
                     val ch = line[c]
                     if (ch == ' ') continue
-                    // Hide mouth strokes during a big yawn
                     if (yawnTimer > 0f && r in 17..18 && c in 16..27) continue
 
                     val x = originX + c * cellW
                     var y = originY + r * cellH + rowShiftY
 
-                    // Ear flick motion
                     if (earFlickTimer > 0f && r <= 4) {
                         if ((earFlickSide < 0 && c < 18) || (earFlickSide > 0 && c > 28)) {
                             y -= sin(earFlickTimer * 25f) * (cellH * 0.25f)
@@ -1098,34 +1057,36 @@ class ShieroWallpaperService : WallpaperService() {
                             else -> 0.4f
                         }
                     }
-                    paint.color = getCharColor(ch, r, c)
+                    paint.color = ShieroArt.getCharColor(ch, r, c, palette, coatPattern, companionStyle)
+                    paint.alpha = furAlpha
                     canvas.drawText(ch.toString(), x, y, paint)
                 }
             }
+            paint.alpha = 255
 
-            // Cute open-mouth ASCII yawn
             if (yawnTimer > 0f) {
                 paint.color = palette.nose
                 canvas.drawText("( O )", originX + 19.5f * cellW, originY + 18 * cellH, paint)
             }
 
-            // Swaying fluffy tail
             val sway = sin(timeSec * (if (isSleeping) 0.75f else 1.6f))
-            for (i in tailSegments.indices) {
-                val seg = tailSegments[i]
-                val weight = (tailSegments.size - i).toFloat() / tailSegments.size
+            val tail = ShieroArt.tailSegments
+            for (i in tail.indices) {
+                val seg = tail[i]
+                val weight = (tail.size - i).toFloat() / tail.size
                 val dx = sway * (if (isSleeping) 0.9f else 1.8f) * weight * cellW
                 val tx = originX + seg.col * cellW + dx
                 val ty = originY + seg.row * cellH
                 for (k in seg.text.indices) {
                     val ch = seg.text[k]
                     if (ch == ' ') continue
-                    paint.color = if (ch == '~') palette.stripe else getCharColor(ch, seg.row, seg.col)
+                    paint.color = if (ch == '~') palette.stripe else ShieroArt.getCharColor(ch, seg.row, seg.col, palette, coatPattern, companionStyle)
+                    paint.alpha = furAlpha
                     canvas.drawText(ch.toString(), tx + k * cellW, ty, paint)
                 }
             }
+            paint.alpha = 255
 
-            // Eyes (Night Guard keeps glowing eyes awake on lock screen!)
             if (isSleeping && lockPose != "guard") {
                 drawEye(canvas, originX, originY, 13, 12, forceSleep = peekTimer <= 0f)
                 drawEye(canvas, originX, originY, 30, 12, forceSleep = true)
@@ -1134,12 +1095,10 @@ class ShieroWallpaperService : WallpaperService() {
                 drawEye(canvas, originX, originY, 30, 12, forceSleep = false, drowsy = isLowBattery)
             }
 
-            // Accessories on top
             if (accessory != "none") {
                 drawAccessory(canvas, originX, originY)
             }
 
-            // Paw bat flash when batting yarn ball
             if (pawBatTimer > 0f) {
                 paint.color = palette.fur
                 paint.alpha = (min(1f, pawBatTimer * 2f) * 255).toInt().coerceIn(0, 255)
@@ -1147,7 +1106,6 @@ class ShieroWallpaperService : WallpaperService() {
                 paint.alpha = 255
             }
 
-            // Floating Zzz
             if ((isSleeping && peekTimer <= 0f || isLowBattery) && now >= nextZAt) {
                 nextZAt = now + 1200L
                 val zGlyphs = arrayOf("z", "Z", "z", "·")
@@ -1163,7 +1121,6 @@ class ShieroWallpaperService : WallpaperService() {
                 )
             }
 
-            // Charging sparks
             if (isCozyCharging && !isSleeping && now >= nextSparkAt) {
                 nextSparkAt = now + 1500L
                 val sparkGlyphs = arrayOf("⚡", "✦", "·")
@@ -1179,20 +1136,7 @@ class ShieroWallpaperService : WallpaperService() {
                 )
             }
 
-            val zIter = zzz.iterator()
-            while (zIter.hasNext()) {
-                val z = zIter.next()
-                z.x += z.vx * dt
-                z.y += z.vy * dt
-                z.life -= dt * 0.42f
-                if (z.life <= 0f) {
-                    zIter.remove()
-                    continue
-                }
-                paint.color = palette.accent
-                paint.alpha = (z.life * 215).toInt().coerceIn(0, 255)
-                canvas.drawText(z.glyph, z.x, z.y, paint)
-            }
+            drawFloatingZzz(canvas, dt)
 
             val iter = hearts.iterator()
             while (iter.hasNext()) {
@@ -1214,7 +1158,7 @@ class ShieroWallpaperService : WallpaperService() {
                 val lowerName = catName.lowercase()
                 val spacedName = lowerName.toCharArray().joinToString(" ")
                 paint.color = palette.whisker
-                paint.alpha = 120
+                paint.alpha = 125
                 val caption = when {
                     isSleeping && peekTimer > 0f -> "$lowerName heard you..."
                     isSleeping && lockCustomNote.isNotEmpty() -> lockCustomNote
@@ -1222,7 +1166,9 @@ class ShieroWallpaperService : WallpaperService() {
                     isSleeping -> "z  z  z  ·  $spacedName"
                     yawnTimer > 0f -> "~ big yawn ~"
                     petTimer > 0f -> "~ purr... $lowerName likes that ~"
-                    activeBall != null -> "o_o  chasing yarn!"
+                    toy?.type == "laser" -> "o_o  targeting laser!"
+                    toy?.type == "fish" -> "o_o  fishy!"
+                    toy != null -> "o_o  chasing yarn!"
                     isLowBattery -> "yawn... low battery (${batteryPct}%)"
                     isCozyCharging -> "⚡ recharging $lowerName (${batteryPct}%)"
                     else -> spacedName

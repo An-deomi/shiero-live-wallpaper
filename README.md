@@ -1,40 +1,44 @@
-# Shiero — Interactive ASCII Live Wallpaper
+# Shiero ASCII Live Wallpaper
 
-A lightweight, zero-dependency Android live wallpaper featuring an animated ASCII cat whose eyes follow your touch, phone tilt, and bouncing yarn balls.
+A lean, zero-dependency Android live wallpaper featuring an interactive ASCII companion that tracks your finger, responds to phone tilt, plays with toys, and curls up to sleep on your lock screen.
 
 ```text
         /\                        /\
        /  \                      /  \
-      / /\ \                    / /\ \
      / /::\ \    _..----.._    / /::\ \
-    | |::::\ `--'  \\||//  '--` /::::| |
-    | |:::::\     \\\||///     /:::::| |
-   /   \:::::`-..__\\||//__..-':::::/   \
-  /  ~~ `-.          ||          .-' ~~  \
- |  ~~    .-----.          .-----.    ~~  |
- |       |  ▓█▓  |        |  ▓█▓  |       |
- |  ~~    '-----'    /\    '-----'    ~~  |
-  \  ~~~            \  /            ~~~  /
----\  ~~             \/             ~~  /---
+    |  ~~    .-----.          .-----.    ~~  |
+    |       |  ▓▓▓  |        |  ▓▓▓  |       |
+     \  ~~   '-----'    /\    '-----'   ~~  /
+   ---\  ~~             \/             ~~  /---
 ```
 
 ## Features
-- **Interactive Eyes & Play:** Follows your touch, phone tilt, and launcher page swipes. Tap to pet for purr hearts, or double-tap empty space to toss a bouncing yarn ball he'll bat away.
-- **Dedicated Lock Screen Modes:** Choose **Curled-Up Loaf** (sleeping with `z Z z`, peeks one eye on tap), **Bottom Peeker** (peeks from the bottom edge to leave clock/notifications clean), or **Night Guard**, with an optional `#000000` AMOLED dimmer and custom lock note.
-- **Make It Your Cat:** Customize the cat's name, coat pattern (*Tabby*, *Void*, *Tuxedo*, *Calico*), ASCII accessories (*Headphones*, *Glasses*, *Beanie*, *Crown*, *Wizard Hat*), color swatches or custom hex, ambient FX (*Time-of-Day Sky*, *Stars*, *Snow*, *Rain*, *Sakura*, *Matrix*, *Fireflies*, *Minimal*), size, and vertical position.
-- **Battery-Aware & Lean:** Drowsy yawns below 15% battery, subtle `⚡` sparks while charging, configurable `15 / 30 / 60` FPS cap, and automatic pause when the screen is off or another app is open. No root and no internet permission required.
 
-## Install on Android
-1. Download `ShieroLiveWallpaper.apk` from the latest [**Releases**](../../releases) page.
+- **4 ASCII Companions**: Choose between **Shiero (Fluffy Tabby)**, **Minimal Cat**, **Little Shiba**, and **Sleepy Fox**—plus 4 coat patterns and 5 ASCII accessories (Headphones, Glasses, Beanie, Crown, Wizard Hat).
+- **8 Built-In Themes + Custom Hex**: Includes **Veyra Slate**, **AMOLED Pitch**, **Sakura Dusk**, **Matcha Moss**, **Amber CRT**, **Nord Frost**, **Gruvbox Warm**, and **E-Ink Paper** (light mode), plus tap-to-pick swatches and optional **CRT Scanlines**.
+- **Interactive & Playful**: Tap to pet for purr hearts, double-tap empty space to launch a **Yarn Ball**, **Red Laser Dot**, or **Floating Fish**, plus natural blinking, yawns, ear flicks, and optional launcher swipe parallax.
+- **Lock Screen Studio**: Dedicated swipeable Lock Screen tab with 3 poses (**Curled-Up Loaf**, **Bottom Peeker**, **Night Guard**), **AMOLED `#000000` Dimmer**, separate lock FX, height slider, and custom lock note.
+- **Live Preview & 1-Tap Preset Codes**: Preview changes live inside the app and copy/import single-line setup codes to share your exact style with friends.
+- **Battery-Friendly**: Pure Android `Canvas` + `WallpaperService` (~800 KB APK, zero third-party dependencies, no internet permission, selectable 15/30/60 FPS cap).
+
+## Install on Android (No Root Needed)
+
+1. Download `ShieroLiveWallpaper.apk` from the latest [Releases](../../releases) page.
 2. Tap the APK to install (allow *Install unknown apps* if prompted).
-3. Open **Shiero Wallpaper**, customize your **Home** and **Lock Screen** tabs, and tap **Set as Live Wallpaper** → **Home screen and lock screen**.
+3. Open **Shiero Wallpaper**, customize your companion in the live studio, and tap **Set as Live Wallpaper**.
 
 <details>
-<summary>For developers: building & signing</summary>
+<summary>For Developers: Building &amp; Signing</summary>
 
-GitHub Actions builds the APK automatically on push and publishes a GitHub Release on `v*` tags. To sign releases with your own persistent keystore, add `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` under **Settings → Secrets and variables → Actions**.
+GitHub Actions builds the APK automatically on every push and publishes a GitHub Release on `v*` tags. To sign releases with a permanent key (so updates install in place without uninstalling), add these four repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `KEYSTORE_BASE64`
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
 
 </details>
 
 ## License
+
 [MIT](LICENSE)

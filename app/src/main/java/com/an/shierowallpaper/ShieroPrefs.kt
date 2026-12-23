@@ -2,6 +2,7 @@ package com.an.shierowallpaper
 
 import android.content.Context
 import android.graphics.Color
+import android.util.Base64
 
 data class ShieroPalette(
     val key: String,
@@ -20,15 +21,20 @@ data class ShieroPalette(
     val glint: Int,
     val nose: Int,
     val heart: Int,
-    val accent: Int
+    val accent: Int,
+    val isLight: Boolean = false
 )
 
 object ShieroPrefs {
     const val PREFS_NAME = "shiero_wallpaper_prefs"
     const val KEY_PALETTE = "palette"
+    const val KEY_COMPANION = "companion_style"
     const val KEY_COAT = "coat_pattern"
     const val KEY_ACCESSORY = "accessory"
     const val KEY_FX = "fx_mode"
+    const val KEY_TOY = "toy_mode"
+    const val KEY_CRT = "crt_scanlines"
+    const val KEY_PARALLAX = "parallax_enabled"
     const val KEY_FPS = "fps_cap"
     const val KEY_TILT = "tilt_enabled"
     const val KEY_LOCK_SLEEP = "lock_sleep_enabled"
@@ -66,6 +72,25 @@ object ShieroPrefs {
             nose = Color.parseColor("#D48C8C"),
             heart = Color.parseColor("#E09696"),
             accent = Color.parseColor("#A6C4B5")
+        ),
+        ShieroPalette(
+            key = "amoled",
+            name = "AMOLED Pitch",
+            bg = Color.parseColor("#000000"),
+            bgDot = Color.parseColor("#13171E"),
+            fx = Color.parseColor("#435666"),
+            fxBright = Color.parseColor("#8FB5CC"),
+            fur = Color.parseColor("#D4C9BC"),
+            stripe = Color.parseColor("#807163"),
+            earInner = Color.parseColor("#D1968E"),
+            whisker = Color.parseColor("#8E9AA8"),
+            eyeRing = Color.parseColor("#E8EEF5"),
+            iris = Color.parseColor("#E2B460"),
+            pupil = Color.parseColor("#000000"),
+            glint = Color.parseColor("#FFFFFF"),
+            nose = Color.parseColor("#DB8E8E"),
+            heart = Color.parseColor("#E896A0"),
+            accent = Color.parseColor("#8FD4C0")
         ),
         ShieroPalette(
             key = "sakura",
@@ -123,12 +148,77 @@ object ShieroPrefs {
             nose = Color.parseColor("#D9886A"),
             heart = Color.parseColor("#EBB26C"),
             accent = Color.parseColor("#DEB068")
+        ),
+        ShieroPalette(
+            key = "nord",
+            name = "Nord Frost",
+            bg = Color.parseColor("#1C2029"),
+            bgDot = Color.parseColor("#2A303E"),
+            fx = Color.parseColor("#4C566A"),
+            fxBright = Color.parseColor("#88C0D0"),
+            fur = Color.parseColor("#D8DEE9"),
+            stripe = Color.parseColor("#6B7A94"),
+            earInner = Color.parseColor("#D08770"),
+            whisker = Color.parseColor("#94A3B8"),
+            eyeRing = Color.parseColor("#ECEFF4"),
+            iris = Color.parseColor("#88C0D0"),
+            pupil = Color.parseColor("#1C2029"),
+            glint = Color.parseColor("#FFFFFF"),
+            nose = Color.parseColor("#BF616A"),
+            heart = Color.parseColor("#B48EAD"),
+            accent = Color.parseColor("#8FBCBB")
+        ),
+        ShieroPalette(
+            key = "gruvbox",
+            name = "Gruvbox Warm",
+            bg = Color.parseColor("#1D2021"),
+            bgDot = Color.parseColor("#2E2B29"),
+            fx = Color.parseColor("#665C54"),
+            fxBright = Color.parseColor("#D79921"),
+            fur = Color.parseColor("#EBDBB2"),
+            stripe = Color.parseColor("#A89984"),
+            earInner = Color.parseColor("#D65D0E"),
+            whisker = Color.parseColor("#BDAE93"),
+            eyeRing = Color.parseColor("#FBF1C7"),
+            iris = Color.parseColor("#FABD2F"),
+            pupil = Color.parseColor("#1D2021"),
+            glint = Color.parseColor("#FBF1C7"),
+            nose = Color.parseColor("#FB4934"),
+            heart = Color.parseColor("#D3869B"),
+            accent = Color.parseColor("#B8BB26")
+        ),
+        ShieroPalette(
+            key = "eink",
+            name = "E-Ink Paper",
+            bg = Color.parseColor("#F2EFE9"),
+            bgDot = Color.parseColor("#DBD4C7"),
+            fx = Color.parseColor("#9C9385"),
+            fxBright = Color.parseColor("#5E564C"),
+            fur = Color.parseColor("#2E2A25"),
+            stripe = Color.parseColor("#6E655A"),
+            earInner = Color.parseColor("#B56F6A"),
+            whisker = Color.parseColor("#574F46"),
+            eyeRing = Color.parseColor("#1F1C18"),
+            iris = Color.parseColor("#B57614"),
+            pupil = Color.parseColor("#1A1715"),
+            glint = Color.parseColor("#FFFFFF"),
+            nose = Color.parseColor("#B85C5C"),
+            heart = Color.parseColor("#C2616D"),
+            accent = Color.parseColor("#3F6B5B"),
+            isLight = true
         )
     )
 
+    val COMPANIONS = listOf(
+        "shiero" to "Shiero (Fluffy)",
+        "minimal" to "Minimal Cat",
+        "shiba" to "Little Shiba",
+        "fox" to "Sleepy Fox"
+    )
+
     val COAT_PATTERNS = listOf(
-        "tabby" to "Tabby (Shiero)",
-        "void" to "Void (Black Cat)",
+        "tabby" to "Tabby",
+        "void" to "Void (Black)",
         "tuxedo" to "Tuxedo",
         "calico" to "Calico"
     )
@@ -143,25 +233,31 @@ object ShieroPrefs {
     )
 
     val FX_MODES = listOf(
-        "auto" to "Time-of-Day Sky",
+        "auto" to "Time-of-Day",
         "stars" to "Night Stars",
         "snow" to "Winter Snow",
         "rain" to "Soft Rain",
-        "sakura" to "Sakura Petals",
+        "sakura" to "Sakura",
         "matrix" to "Matrix Rain",
         "fireflies" to "Fireflies",
         "minimal" to "Minimal"
     )
 
+    val TOY_MODES = listOf(
+        "yarn" to "Yarn Ball",
+        "laser" to "Laser Dot",
+        "fish" to "Floating Fish"
+    )
+
     val LOCK_POSES = listOf(
         "loaf" to "Curled-Up Loaf (Sleeping Zzz)",
-        "peeker" to "Bottom Peeker (Clean Clock Space)",
-        "guard" to "Night Guard (Calm Glowing Eyes)"
+        "peeker" to "Bottom Peeker (Clears Clock)",
+        "guard" to "Night Guard (Glowing Eyes)"
     )
 
     val LOCK_FX_MODES = listOf(
-        "same" to "Same as Home Screen",
-        "minimal" to "Minimal (Clean)",
+        "same" to "Same as Home",
+        "minimal" to "Minimal",
         "stars" to "Night Stars",
         "snow" to "Winter Snow",
         "fireflies" to "Fireflies"
@@ -175,10 +271,15 @@ object ShieroPrefs {
         "large" to "Large"
     )
 
-    val BG_SWATCHES = listOf("#000000", "#101216", "#131017", "#0E1310", "#120F0C", "#0D1520")
-    val FUR_SWATCHES = listOf("#C4B6A6", "#E6DED3", "#D89A64", "#8A8F99", "#4B505C", "#F0E6EE")
-    val IRIS_SWATCHES = listOf("#D8A85C", "#7CC98E", "#75B8E6", "#C88EE0", "#E88B9C", "#F2D16B")
-    val ACCENT_SWATCHES = listOf("#A6C4B5", "#D9A7B8", "#9EC49F", "#DEB068", "#7FB4E0", "#B99CE6")
+    val BG_SWATCHES = listOf("#000000", "#101216", "#1C2029", "#1D2021", "#131017", "#F2EFE9")
+    val FUR_SWATCHES = listOf("#C4B6A6", "#E6DED3", "#D89A64", "#8A8F99", "#2E2A25", "#F0E6EE")
+    val IRIS_SWATCHES = listOf("#D8A85C", "#7CC98E", "#88C0D0", "#C88EE0", "#E88B9C", "#FABD2F")
+    val ACCENT_SWATCHES = listOf("#A6C4B5", "#8FD4C0", "#D9A7B8", "#8FBCBB", "#B8BB26", "#3F6B5B")
+
+    fun isLightColor(color: Int): Boolean {
+        val lum = 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)
+        return lum > 150.0
+    }
 
     fun parseHexOrNull(raw: String?): Int? {
         val clean = raw?.trim().orEmpty()
@@ -200,8 +301,21 @@ object ShieroPrefs {
         val fur = parseHexOrNull(prefs.getString(KEY_CUSTOM_FUR, null)) ?: base.fur
         val iris = parseHexOrNull(prefs.getString(KEY_CUSTOM_IRIS, null)) ?: base.iris
         val accent = parseHexOrNull(prefs.getString(KEY_CUSTOM_ACCENT, null)) ?: base.accent
-        return base.copy(bg = bg, pupil = bg, fur = fur, iris = iris, accent = accent)
+        val lightBg = isLightColor(bg)
+        val pupilColor = if (lightBg) Color.parseColor("#1A1715") else bg
+        return base.copy(
+            bg = bg,
+            pupil = pupilColor,
+            fur = fur,
+            iris = iris,
+            accent = accent,
+            isLight = lightBg
+        )
     }
+
+    fun getCompanion(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COMPANION, "shiero") ?: "shiero"
 
     fun getCoatPattern(context: Context): String =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -214,6 +328,18 @@ object ShieroPrefs {
     fun getFxMode(context: Context): String =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_FX, "auto") ?: "auto"
+
+    fun getToyMode(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_TOY, "yarn") ?: "yarn"
+
+    fun isCrtEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_CRT, false)
+
+    fun isParallaxEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_PARALLAX, true)
 
     fun getLockPose(context: Context): String =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -274,4 +400,77 @@ object ShieroPrefs {
     fun isBatteryMoodEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BATTERY_MOOD, true)
+
+    fun exportPresetCode(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val pairs = listOf(
+            "pal" to (prefs.getString(KEY_PALETTE, "veyra") ?: "veyra"),
+            "cmp" to getCompanion(context),
+            "coat" to getCoatPattern(context),
+            "acc" to getAccessory(context),
+            "fx" to getFxMode(context),
+            "toy" to getToyMode(context),
+            "crt" to if (isCrtEnabled(context)) "1" else "0",
+            "par" to if (isParallaxEnabled(context)) "1" else "0",
+            "fps" to getFpsCap(context).toString(),
+            "scl" to getScaleKey(context),
+            "hy" to getHomeYPct(context).toString(),
+            "ly" to getLockYPct(context).toString(),
+            "lp" to getLockPose(context),
+            "la" to if (isLockAmoledDim(context)) "1" else "0",
+            "lfx" to getLockFxMode(context),
+            "name" to getCatName(context).replace("|", "").replace("=", ""),
+            "note" to getLockNote(context).replace("|", "").replace("=", ""),
+            "cbg" to (prefs.getString(KEY_CUSTOM_BG, "") ?: ""),
+            "cfur" to (prefs.getString(KEY_CUSTOM_FUR, "") ?: ""),
+            "ciri" to (prefs.getString(KEY_CUSTOM_IRIS, "") ?: ""),
+            "cacc" to (prefs.getString(KEY_CUSTOM_ACCENT, "") ?: "")
+        )
+        val payload = pairs.joinToString("|") { "${it.first}=${it.second}" }
+        val encoded = Base64.encodeToString(payload.toByteArray(Charsets.UTF_8), Base64.NO_WRAP or Base64.URL_SAFE)
+        return "SHIERO1:$encoded"
+    }
+
+    fun importPresetCode(context: Context, rawCode: String): Boolean {
+        val trimmed = rawCode.trim()
+        if (!trimmed.startsWith("SHIERO1:")) return false
+        val b64 = trimmed.removePrefix("SHIERO1:")
+        val decoded = try {
+            String(Base64.decode(b64, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)
+        } catch (_: Exception) {
+            return false
+        }
+        val map = mutableMapOf<String, String>()
+        decoded.split("|").forEach { part ->
+            val idx = part.indexOf('=')
+            if (idx > 0) {
+                map[part.substring(0, idx)] = part.substring(idx + 1)
+            }
+        }
+        if (map.isEmpty()) return false
+        val ed = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        map["pal"]?.let { v -> if (PALETTES.any { it.key == v }) ed.putString(KEY_PALETTE, v) }
+        map["cmp"]?.let { v -> if (COMPANIONS.any { it.first == v }) ed.putString(KEY_COMPANION, v) }
+        map["coat"]?.let { v -> if (COAT_PATTERNS.any { it.first == v }) ed.putString(KEY_COAT, v) }
+        map["acc"]?.let { v -> if (ACCESSORIES.any { it.first == v }) ed.putString(KEY_ACCESSORY, v) }
+        map["fx"]?.let { v -> if (FX_MODES.any { it.first == v }) ed.putString(KEY_FX, v) }
+        map["toy"]?.let { v -> if (TOY_MODES.any { it.first == v }) ed.putString(KEY_TOY, v) }
+        map["crt"]?.let { ed.putBoolean(KEY_CRT, it == "1") }
+        map["par"]?.let { ed.putBoolean(KEY_PARALLAX, it == "1") }
+        map["fps"]?.toIntOrNull()?.let { if (it in FPS_OPTIONS) ed.putInt(KEY_FPS, it) }
+        map["scl"]?.let { v -> if (SCALE_OPTIONS.any { it.first == v }) ed.putString(KEY_SCALE, v) }
+        map["hy"]?.toIntOrNull()?.let { ed.putInt(KEY_HOME_Y, it.coerceIn(25, 75)) }
+        map["ly"]?.toIntOrNull()?.let { ed.putInt(KEY_LOCK_Y, it.coerceIn(35, 80)) }
+        map["lp"]?.let { v -> if (LOCK_POSES.any { it.first == v }) ed.putString(KEY_LOCK_POSE, v) }
+        map["la"]?.let { ed.putBoolean(KEY_LOCK_AMOLED, it == "1") }
+        map["lfx"]?.let { v -> if (LOCK_FX_MODES.any { it.first == v }) ed.putString(KEY_LOCK_FX, v) }
+        map["name"]?.let { if (it.isNotBlank()) ed.putString(KEY_CAT_NAME, it.take(18)) }
+        map["note"]?.let { ed.putString(KEY_LOCK_NOTE, it.take(36)) }
+        map["cbg"]?.let { if (it.isEmpty()) ed.remove(KEY_CUSTOM_BG) else ed.putString(KEY_CUSTOM_BG, it) }
+        map["cfur"]?.let { if (it.isEmpty()) ed.remove(KEY_CUSTOM_FUR) else ed.putString(KEY_CUSTOM_FUR, it) }
+        map["ciri"]?.let { if (it.isEmpty()) ed.remove(KEY_CUSTOM_IRIS) else ed.putString(KEY_CUSTOM_IRIS, it) }
+        map["cacc"]?.let { if (it.isEmpty()) ed.remove(KEY_CUSTOM_ACCENT) else ed.putString(KEY_CUSTOM_ACCENT, it) }
+        ed.apply()
+        return true
+    }
 }
