@@ -1,5 +1,6 @@
 package com.an.shierowallpaper
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Canvas
@@ -58,6 +59,7 @@ class ShieroWallpaperService : WallpaperService() {
         }
         private val bgPaint = Paint()
 
+        private var keyguardManager: KeyguardManager? = null
         private var sensorManager: SensorManager? = null
         private var gravitySensor: Sensor? = null
 
@@ -72,6 +74,11 @@ class ShieroWallpaperService : WallpaperService() {
         private var fxMode = "stars"
         private var fpsCap = 30
         private var tiltEnabled = true
+        private var lockSleepEnabled = true
+        private var yOffsetRatio = 0.50f
+        private var peekTimer = 0f
+        private var nextZAt = 0L
+        private val zzz = mutableListOf<Heart>()
 
         private var touchX = 0f
         private var touchY = 0f
@@ -149,6 +156,7 @@ class ShieroWallpaperService : WallpaperService() {
         override fun onCreate(surfaceHolder: SurfaceHolder?) {
             super.onCreate(surfaceHolder)
             setTouchEventsEnabled(true)
+            keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             gravitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY)
                 ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -180,6 +188,7 @@ class ShieroWallpaperService : WallpaperService() {
             val newFx = ShieroPrefs.getFxMode(this@ShieroWallpaperService)
             fpsCap = ShieroPrefs.getFpsCap(this@ShieroWallpaperService)
             tiltEnabled = ShieroPrefs.isTiltEnabled(this@ShieroWallpaperService)
+            lockSleepEnabled = ShieroPrefs.isLockSleepEnabled(this@ShieroWallpaperService)
             if (newFx != fxMode || particles.isEmpty()) {
                 fxMode = newFx
                 if (width > 0 && height > 0) initParticles()
@@ -243,7 +252,10 @@ class ShieroWallpaperService : WallpaperService() {
                     touchY = event.y
                     touchActive = true
                     lastTouchMs = SystemClock.uptimeMillis()
-                    if (catBounds.contains(event.x, event.y)) {
+                    val isSleeping = lockSleepEnabled && (keyguardManager?.isKeyguardLocked == true)
+                    if (isSleeping) {
+                        peekTimer = 2.4f
+                    } else if (catBounds.contains(event.x, event.y)) {
                         triggerPet(event.x, event.y)
                     } else if (blinkDir == 0) {
                         blinkDir = 1
@@ -407,7 +419,16 @@ class ShieroWallpaperService : WallpaperService() {
             return palette.fur
         }
 
-        private fun drawEye(canvas: Canvas, originX: Float, originY: Float, centerCol: Int, centerRow: Int) {
+        private fun drawEye(canvas: Canvas, originX: Float, originY: Float, centerCol: Int, centerRow: Int, forceSleep: Boolean = false) {
+            if (forceSleep) {
+                val y = originY + centerRow * cellH
+                val x = originX + (centerCol - 3) * cellW
+                paint.color = palette.fur
+                canvas.drawText("  ___  ", x, y + cellH * 0.15f, paint)
+                paint.color = palette.whisker
+                canvas.drawText(" `---' ", x, y + cellH * 0.75f, paint)
+                return
+            }
             if (petTimer > 0f) {
                 val y = originY + centerRow * cellH
                 val x = originX + (centerCol - 3) * cellW
@@ -469,11 +490,19 @@ class ShieroWallpaperService : WallpaperService() {
         }
 
         private fun drawShiero(canvas: Canvas, dt: Float, timeSec: Float, now: Long) {
+            val isSleeping = lockSleepEnabled && (keyguardManager?.isKeyguardLocked == true)
+            val targetRatio = if (isSleeping) 0.63f else 0.50f
+            yOffsetRatio += (targetRatio - yOffsetRatio) * min(1f, dt * 6f)
+            if (!isSleeping) peekTimer = 0f
+            if (peekTimer > 0f) peekTimer = max(0f, peekTimer - dt)
+
             val catW = catCols * cellW
             val catH = catRows * cellH
-            val breatheY = sin(timeSec * 1.7f) * (cellH * 0.14f)
+            val breatheSpeed = if (isSleeping) 1.05f else 1.7f
+            val breatheAmp = if (isSleeping) 0.22f else 0.14f
+            val breatheY = sin(timeSec * breatheSpeed) * (cellH * breatheAmp)
             val originX = (width - catW) * 0.5f
-            val originY = (height - catH) * 0.5f + cellH * 0.8f + breatheY
+            val originY = height * yOffsetRatio - catH * 0.5f + cellH * 0.8f + breatheY
 
             catBounds.set(originX, originY - cellH, originX + catW, originY + catH)
 
@@ -562,9 +591,45 @@ class ShieroWallpaperService : WallpaperService() {
                 }
             }
 
-            // Tracking eyes
-            drawEye(canvas, originX, originY, 13, 12)
-            drawEye(canvas, originX, originY, 30, 12)
+            // Eyes: sleeping on lock screen (with 1-eye peek on tap), tracking on home screen
+            if (isSleeping) {
+                drawEye(canvas, originX, originY, 13, 12, forceSleep = peekTimer <= 0f)
+                drawEye(canvas, originX, originY, 30, 12, forceSleep = true)
+            } else {
+                drawEye(canvas, originX, originY, 13, 12, forceSleep = false)
+                drawEye(canvas, originX, originY, 30, 12, forceSleep = false)
+            }
+
+            // Floating Zzz when sleeping on lock screen
+            if (isSleeping && peekTimer <= 0f && now >= nextZAt) {
+                nextZAt = now + 1100L
+                val zGlyphs = arrayOf("z", "Z", "z", "·")
+                zzz.add(
+                    Heart(
+                        x = originX + 35f * cellW,
+                        y = originY + 5f * cellH,
+                        vx = 24f + Random.nextFloat() * 16f,
+                        vy = -44f - Random.nextFloat() * 20f,
+                        life = 1f,
+                        glyph = zGlyphs[Random.nextInt(zGlyphs.size)]
+                    )
+                )
+            }
+            val zIter = zzz.iterator()
+            while (zIter.hasNext()) {
+                val z = zIter.next()
+                z.x += z.vx * dt
+                z.y += z.vy * dt
+                z.life -= dt * 0.42f
+                if (z.life <= 0f) {
+                    zIter.remove()
+                    continue
+                }
+                paint.color = palette.accent
+                paint.alpha = (z.life * 215).toInt().coerceIn(0, 255)
+                canvas.drawText(z.glyph, z.x, z.y, paint)
+            }
+            paint.alpha = 255
 
             // Purr hearts
             val iter = hearts.iterator()
@@ -586,7 +651,12 @@ class ShieroWallpaperService : WallpaperService() {
             // Subtle signature
             paint.color = palette.whisker
             paint.alpha = 115
-            val caption = if (petTimer > 0f) "~ purr... shiero likes that ~" else "s h i e r o"
+            val caption = when {
+                isSleeping && peekTimer > 0f -> "shiero heard you..."
+                isSleeping -> "z  z  z  ·  s h i e r o"
+                petTimer > 0f -> "~ purr... shiero likes that ~"
+                else -> "s h i e r o"
+            }
             val capW = paint.measureText(caption)
             canvas.drawText(caption, originX + (catW - capW) * 0.5f, originY + (catRows + 1.5f) * cellH, paint)
             paint.alpha = 255

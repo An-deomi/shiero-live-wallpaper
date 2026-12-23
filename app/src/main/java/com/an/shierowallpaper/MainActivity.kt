@@ -41,6 +41,7 @@ class MainActivity : Activity() {
         val currentFx = ShieroPrefs.getFxMode(this)
         val currentFps = ShieroPrefs.getFpsCap(this)
         val tiltOn = ShieroPrefs.isTiltEnabled(this)
+        val lockSleepOn = ShieroPrefs.isLockSleepEnabled(this)
 
         val surfaceColor = Color.parseColor("#181B22")
         val borderColor = Color.parseColor("#2E3542")
@@ -198,6 +199,32 @@ class MainActivity : Activity() {
             }
         })
         rootLayout.addView(tiltBox)
+
+        // Lock Screen Sleep toggle
+        val sleepBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg(surfaceColor, borderColor, 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        sleepBox.addView(TextView(this).apply {
+            text = "Sleep on Lock Screen (Zzz)"
+            textSize = 14f
+            typeface = Typeface.MONOSPACE
+            setTextColor(textColor)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        sleepBox.addView(Switch(this).apply {
+            isChecked = lockSleepOn
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(ShieroPrefs.KEY_LOCK_SLEEP, checked).apply()
+            }
+        })
+        rootLayout.addView(sleepBox)
 
         scroll.addView(rootLayout)
         setContentView(scroll)

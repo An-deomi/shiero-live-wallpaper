@@ -29,6 +29,7 @@ object ShieroPrefs {
     const val KEY_FX = "fx_mode"
     const val KEY_FPS = "fps_cap"
     const val KEY_TILT = "tilt_enabled"
+    const val KEY_LOCK_SLEEP = "lock_sleep_enabled"
 
     val PALETTES = listOf(
         ShieroPalette(
@@ -135,4 +136,8 @@ object ShieroPrefs {
     fun isTiltEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_TILT, true)
+
+    fun isLockSleepEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LOCK_SLEEP, true)
 }
