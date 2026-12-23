@@ -42,6 +42,7 @@ class MainActivity : Activity() {
         val currentFps = ShieroPrefs.getFpsCap(this)
         val tiltOn = ShieroPrefs.isTiltEnabled(this)
         val lockSleepOn = ShieroPrefs.isLockSleepEnabled(this)
+        val batteryMoodOn = ShieroPrefs.isBatteryMoodEnabled(this)
 
         val surfaceColor = Color.parseColor("#181B22")
         val borderColor = Color.parseColor("#2E3542")
@@ -55,24 +56,22 @@ class MainActivity : Activity() {
 
         rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(44), dp(20), dp(32))
+            setPadding(dp(20), dp(44), dp(20), dp(36))
         }
 
-        // Title
         rootLayout.addView(TextView(this).apply {
-            text = "Shiero ASCII Wallpaper"
+            text = "Shiero ASCII Wallpaper v2"
             textSize = 22f
             typeface = Typeface.MONOSPACE
             setTextColor(textColor)
         })
         rootLayout.addView(TextView(this).apply {
-            text = "Native Android live wallpaper (no root needed). Pauses automatically when screen is off."
+            text = "Tap Shiero to pet him. Double-tap empty space to toss a bouncing yarn ball."
             textSize = 13f
             setTextColor(mutedColor)
             setPadding(0, dp(6), 0, dp(20))
         })
 
-        // Big apply button
         rootLayout.addView(Button(this).apply {
             text = "Set Shiero as Live Wallpaper"
             isAllCaps = false
@@ -88,7 +87,6 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = dp(24) }
         })
 
-        // Palette section
         addSectionTitle("PALETTE", mutedColor)
         val paletteRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -119,7 +117,6 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(paletteRow)
 
-        // Ambient FX section
         addSectionTitle("AMBIENT FX", mutedColor)
         val fxRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -150,7 +147,6 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(fxRow)
 
-        // FPS Cap section
         addSectionTitle("FPS CAP (BATTERY SAVER)", mutedColor)
         val fpsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -178,30 +174,29 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(fpsRow)
 
-        // Tilt toggle
-        val tiltBox = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = roundedBg(surfaceColor, borderColor, 12)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+        addToggleRow("Tilt Eyes (Gyroscope / Gravity)", tiltOn, surfaceColor, borderColor, textColor) { checked ->
+            prefs.edit().putBoolean(ShieroPrefs.KEY_TILT, checked).apply()
         }
-        tiltBox.addView(TextView(this).apply {
-            text = "Tilt Eyes (Gyroscope / Gravity)"
-            textSize = 14f
-            typeface = Typeface.MONOSPACE
-            setTextColor(textColor)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        tiltBox.addView(Switch(this).apply {
-            isChecked = tiltOn
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean(ShieroPrefs.KEY_TILT, checked).apply()
-            }
-        })
-        rootLayout.addView(tiltBox)
+        addToggleRow("Sleep on Lock Screen (Zzz)", lockSleepOn, surfaceColor, borderColor, textColor) { checked ->
+            prefs.edit().putBoolean(ShieroPrefs.KEY_LOCK_SLEEP, checked).apply()
+        }
+        addToggleRow("Battery-Aware Moods (<=15% / Charging)", batteryMoodOn, surfaceColor, borderColor, textColor) { checked ->
+            prefs.edit().putBoolean(ShieroPrefs.KEY_BATTERY_MOOD, checked).apply()
+        }
 
-        // Lock Screen Sleep toggle
-        val sleepBox = LinearLayout(this).apply {
+        scroll.addView(rootLayout)
+        setContentView(scroll)
+    }
+
+    private fun addToggleRow(
+        label: String,
+        checked: Boolean,
+        surfaceColor: Int,
+        borderColor: Int,
+        textColor: Int,
+        onToggle: (Boolean) -> Unit
+    ) {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = roundedBg(surfaceColor, borderColor, 12)
@@ -209,25 +204,20 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            ).apply { bottomMargin = dp(10) }
         }
-        sleepBox.addView(TextView(this).apply {
-            text = "Sleep on Lock Screen (Zzz)"
+        box.addView(TextView(this).apply {
+            text = label
             textSize = 14f
             typeface = Typeface.MONOSPACE
             setTextColor(textColor)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        sleepBox.addView(Switch(this).apply {
-            isChecked = lockSleepOn
-            setOnCheckedChangeListener { _, checked ->
-                prefs.edit().putBoolean(ShieroPrefs.KEY_LOCK_SLEEP, checked).apply()
-            }
+        box.addView(Switch(this).apply {
+            isChecked = checked
+            setOnCheckedChangeListener { _, isChecked -> onToggle(isChecked) }
         })
-        rootLayout.addView(sleepBox)
-
-        scroll.addView(rootLayout)
-        setContentView(scroll)
+        rootLayout.addView(box)
     }
 
     private fun addSectionTitle(title: String, color: Int) {

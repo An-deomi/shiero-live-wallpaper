@@ -30,6 +30,7 @@ object ShieroPrefs {
     const val KEY_FPS = "fps_cap"
     const val KEY_TILT = "tilt_enabled"
     const val KEY_LOCK_SLEEP = "lock_sleep_enabled"
+    const val KEY_BATTERY_MOOD = "battery_mood_enabled"
 
     val PALETTES = listOf(
         ShieroPalette(
@@ -111,6 +112,7 @@ object ShieroPrefs {
     )
 
     val FX_MODES = listOf(
+        "auto" to "Time-of-Day Sky",
         "stars" to "Night Stars",
         "rain" to "Soft Rain",
         "fireflies" to "Fireflies",
@@ -127,7 +129,7 @@ object ShieroPrefs {
 
     fun getFxMode(context: Context): String =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_FX, "stars") ?: "stars"
+            .getString(KEY_FX, "auto") ?: "auto"
 
     fun getFpsCap(context: Context): Int =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -140,4 +142,8 @@ object ShieroPrefs {
     fun isLockSleepEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_LOCK_SLEEP, true)
+
+    fun isBatteryMoodEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BATTERY_MOOD, true)
 }

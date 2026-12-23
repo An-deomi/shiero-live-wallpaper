@@ -3,7 +3,11 @@ name: Build Shiero Wallpaper APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -26,8 +30,14 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Upload Shiero APK
+      - name: Upload Shiero APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShieroLiveWallpaper-debug-apk
+          name: ShieroLiveWallpaper-v2-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/debug/app-debug.apk

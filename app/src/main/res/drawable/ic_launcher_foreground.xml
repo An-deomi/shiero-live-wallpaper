@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left & Right Ears -->
+    <path
+        android:fillColor="#C4B6A6"
+        android:pathData="M29,46 L34,26 L46,38 Z M79,46 L74,26 L62,38 Z" />
+    <path
+        android:fillColor="#C9968C"
+        android:pathData="M33,43 L36,31 L43,39 Z M75,43 L72,31 L65,39 Z" />
+    <!-- Head silhouette -->
+    <path
+        android:fillColor="#C4B6A6"
+        android:pathData="M28,54 C28,39 39,34 54,34 C69,34 80,39 80,54 C80,69 69,78 54,78 C39,78 28,69 28,54 Z" />
+    <!-- Tabby Forehead M Stripes -->
+    <path
+        android:fillColor="#7D6D5D"
+        android:pathData="M47,36h3v9h-3z M52.5,35h3v11h-3z M58,36h3v9h-3z" />
+    <!-- Eye Sockets -->
+    <path
+        android:fillColor="#101216"
+        android:pathData="M36,52 C36,48 40,46 44,46 C48,46 50,49 50,53 C50,57 47,60 43,60 C39,60 36,56 36,52 Z M58,53 C58,49 60,46 64,46 C68,46 72,48 72,52 C72,56 69,60 65,60 C61,60 58,57 58,53 Z" />
+    <!-- Glowing Amber Irises -->
+    <path
+        android:fillColor="#D8A85C"
+        android:pathData="M38,53 C38,50 40,48 43,48 C46,48 48,50 48,53 C48,56 46,58 43,58 C40,58 38,56 38,53 Z M60,53 C60,50 62,48 65,48 C68,48 70,50 70,53 C70,56 68,58 65,58 C62,58 60,56 60,53 Z" />
+    <!-- Cat-Slit Pupils -->
+    <path
+        android:fillColor="#101216"
+        android:pathData="M42,49h2.2v8h-2.2z M64,49h2.2v8h-2.2z" />
+    <!-- Specular Eye Glints -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40.5,50.5h2v2h-2z M62.5,50.5h2v2h-2z" />
+    <!-- Nose -->
+    <path
+        android:fillColor="#D48C8C"
+        android:pathData="M51,62 L57,62 L54,66 Z" />
+    <!-- Whiskers -->
+    <path
+        android:strokeColor="#8A96A3"
+        android:strokeWidth="1.8"
+        android:pathData="M21,58 L32,60 M21,64 L32,64 M76,60 L87,58 M76,64 L87,64" />
+</vector>
