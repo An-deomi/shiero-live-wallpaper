@@ -90,6 +90,11 @@ class ShieroWallpaperService : WallpaperService() {
         private var fpsCap = 30
         private var tiltEnabled = true
         private var lockSleepEnabled = true
+        private var lockPose = "loaf"
+        private var lockAmoledDim = true
+        private var lockFxMode = "stars"
+        private var lockCustomNote = ""
+        private var activeParticleMode = ""
         private var batteryMoodEnabled = true
         private var catName = "Shiero"
         private var showCaption = true
@@ -179,6 +184,43 @@ class ShieroWallpaperService : WallpaperService() {
             "        |  ~~~   |   ||   |   ~~~  |            "
         )
 
+
+        private val loafArt = arrayOf(
+            "             _..----.._                     ",
+            "        /\\.-'  \\\\||//  '-.  /\\              ",
+            "       /  \\    \\\\\\||///   \\/  \\             ",
+            "      | :: \\_..__||__..__/ :: |             ",
+            "     /  ~~                   ~~ \\           ",
+            "    |  ~~~   ___      ___   ~~~  |          ",
+            "    |  ~~   `---' /\\ `---'   ~~  |          ",
+            "   --\\  ~        \\  /        ~  /--         ",
+            "    --\\   ~   \\   \\/   /   ~   /--          ",
+            "      .`-._    `--'`--'    _.-'.            ",
+            "     /  ~~~`-.__________. -'~~~  \\   .~.    ",
+            "    |   ~~~~    ~~~~~~    ~~~~    | / ~ )   ",
+            "    |  ~~~~~   ~~~~~~~~   ~~~~~   || ~ /    ",
+            "    |   ~~~~  (  )  (  )  ~~~~    |_/ ~/    ",
+            "     \\________(__)__(__)_________/____/     "
+        )
+
+        private val peekerArt = arrayOf(
+            "        /\\                        /\\            ",
+            "       /  \\                      /  \\           ",
+            "      / /\\ \\                    / /\\ \\          ",
+            "     / /::\\ \\    _..----.._    / /::\\ \\         ",
+            "    | |::::\\ `--'  \\\\||//  '--` /::::| |        ",
+            "    | |:::::\\     \\\\\\||///     /:::::| |        ",
+            "   /   \\:::::`-..__\\\\||//__..-':::::/   \\       ",
+            "  /  ~~ `-.          ||          .-' ~~  \\      ",
+            " |  ~~~    \\                    /    ~~~  |     ",
+            " | ~~~      |                  |      ~~~ |     ",
+            " |  ~~    .-----.          .-----.    ~~  |     ",
+            " |   ~   /       \\        /       \\   ~   |     ",
+            " |      |         |      |         |      |     ",
+            " |   ~   \\       /        \\       /   ~   |     ",
+            " |  ~~    '-----'    /\\    '-----'    ~~  |     "
+        )
+
         private val catRows = catArt.size
         private val catCols = catArt[0].length
 
@@ -238,6 +280,10 @@ class ShieroWallpaperService : WallpaperService() {
             fpsCap = ShieroPrefs.getFpsCap(this@ShieroWallpaperService)
             tiltEnabled = ShieroPrefs.isTiltEnabled(this@ShieroWallpaperService)
             lockSleepEnabled = ShieroPrefs.isLockSleepEnabled(this@ShieroWallpaperService)
+            lockPose = ShieroPrefs.getLockPose(this@ShieroWallpaperService)
+            lockAmoledDim = ShieroPrefs.isLockAmoledDim(this@ShieroWallpaperService)
+            lockFxMode = ShieroPrefs.getLockFxMode(this@ShieroWallpaperService)
+            lockCustomNote = ShieroPrefs.getLockNote(this@ShieroWallpaperService)
             batteryMoodEnabled = ShieroPrefs.isBatteryMoodEnabled(this@ShieroWallpaperService)
             catName = ShieroPrefs.getCatName(this@ShieroWallpaperService)
             showCaption = ShieroPrefs.isShowCaption(this@ShieroWallpaperService)
@@ -387,8 +433,9 @@ class ShieroWallpaperService : WallpaperService() {
             }
         }
 
-        private fun effectiveFxMode(): String {
-            if (fxMode != "auto") return fxMode
+        private fun effectiveFxMode(isLocked: Boolean = false): String {
+            val chosen = if (isLocked && lockSleepEnabled && lockFxMode != "same") lockFxMode else fxMode
+            if (chosen != "auto") return chosen
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             return when {
                 hour in 6..11 -> "clouds"
@@ -397,9 +444,10 @@ class ShieroWallpaperService : WallpaperService() {
             }
         }
 
-        private fun initParticles() {
+        private fun initParticles(isLocked: Boolean = false) {
             particles.clear()
-            val mode = effectiveFxMode()
+            val mode = effectiveFxMode(isLocked)
+            activeParticleMode = mode
             if (mode == "minimal" || width <= 0 || height <= 0) return
             val count = when (mode) {
                 "rain" -> 55
@@ -456,9 +504,14 @@ class ShieroWallpaperService : WallpaperService() {
                     val timeSec = now / 1000f
                     pollBattery(now)
 
-                    drawBackground(canvas, dt)
-                    updateAndDrawYarnBall(canvas, dt)
-                    drawShiero(canvas, dt, timeSec, now)
+                    val isLockedNow = lockSleepEnabled && (keyguardManager?.isKeyguardLocked == true)
+                    val desiredFx = effectiveFxMode(isLockedNow)
+                    if (desiredFx != activeParticleMode && width > 0 && height > 0) {
+                        initParticles(isLockedNow)
+                    }
+                    drawBackground(canvas, dt, isLockedNow)
+                    if (!isLockedNow) updateAndDrawYarnBall(canvas, dt)
+                    drawShiero(canvas, dt, timeSec, now, isLockedNow)
                 }
             } finally {
                 if (canvas != null) {
@@ -518,12 +571,12 @@ class ShieroWallpaperService : WallpaperService() {
             paint.alpha = 255
         }
 
-        private fun drawBackground(canvas: Canvas, dt: Float) {
-            bgPaint.color = palette.bg
+        private fun drawBackground(canvas: Canvas, dt: Float, isLocked: Boolean) {
+            bgPaint.color = if (isLocked && lockAmoledDim) Color.BLACK else palette.bg
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
             paint.color = palette.bgDot
-            paint.alpha = 255
+            paint.alpha = if (isLocked && lockAmoledDim) 105 else 255
             val stepX = max(24f, cellW * 4f)
             val stepY = max(24f, cellH * 2f)
             var y = stepY
@@ -536,7 +589,7 @@ class ShieroWallpaperService : WallpaperService() {
                 y += stepY
             }
 
-            val mode = effectiveFxMode()
+            val mode = effectiveFxMode(isLocked)
             if (mode == "minimal") return
 
             if (fxMode == "auto" && mode == "stars") {
@@ -786,8 +839,139 @@ class ShieroWallpaperService : WallpaperService() {
             }
         }
 
-        private fun drawShiero(canvas: Canvas, dt: Float, timeSec: Float, now: Long) {
-            val isSleeping = lockSleepEnabled && (keyguardManager?.isKeyguardLocked == true)
+        private fun drawLockLoaf(canvas: Canvas, dt: Float, timeSec: Float, now: Long) {
+            val rows = loafArt.size
+            val cols = loafArt[0].length
+            val loafW = cols * cellW
+            val loafH = rows * cellH
+            val breatheY = sin(timeSec * 1.0f) * (cellH * 0.24f)
+            val originX = (width - loafW) * 0.5f
+            val originY = height * lockYRatio - loafH * 0.5f + cellH * 0.6f + breatheY
+            catBounds.set(originX, originY - cellH, originX + loafW, originY + loafH)
+
+            val furAlpha = if (lockAmoledDim) 180 else 255
+            for (r in 0 until rows) {
+                val line = loafArt[r]
+                for (c in line.indices) {
+                    val ch = line[c]
+                    if (ch == ' ') continue
+                    paint.color = getCharColor(ch, r, c)
+                    paint.alpha = furAlpha
+                    canvas.drawText(ch.toString(), originX + c * cellW, originY + r * cellH, paint)
+                }
+            }
+            paint.alpha = 255
+
+            // Peek one sleepy amber eye open if tapped on lock screen!
+            if (peekTimer > 0f) {
+                paint.color = palette.iris
+                canvas.drawText("▓█▓", originX + 12f * cellW, originY + 5.6f * cellH, paint)
+                paint.color = palette.glint
+                canvas.drawText("·", originX + 12.8f * cellW, originY + 5.6f * cellH, paint)
+            } else if (now >= nextZAt) {
+                nextZAt = now + 1150L
+                val zGlyphs = arrayOf("z", "Z", "z", "·")
+                zzz.add(
+                    FloatingGlyph(
+                        x = originX + 31f * cellW,
+                        y = originY + 2f * cellH,
+                        vx = 24f + Random.nextFloat() * 16f,
+                        vy = -44f - Random.nextFloat() * 20f,
+                        life = 1f,
+                        glyph = zGlyphs[Random.nextInt(zGlyphs.size)]
+                    )
+                )
+            }
+
+            drawFloatingZzz(canvas, dt)
+
+            if (showCaption) {
+                val lowerName = catName.lowercase()
+                val spacedName = lowerName.toCharArray().joinToString(" ")
+                val caption = when {
+                    peekTimer > 0f -> "$lowerName heard you..."
+                    lockCustomNote.isNotEmpty() -> lockCustomNote
+                    else -> "z  z  z  ·  $spacedName"
+                }
+                paint.color = palette.whisker
+                paint.alpha = 125
+                val capW = paint.measureText(caption)
+                canvas.drawText(caption, originX + (loafW - capW) * 0.5f, originY + (rows + 1.4f) * cellH, paint)
+                paint.alpha = 255
+            }
+        }
+
+        private fun drawLockPeeker(canvas: Canvas, dt: Float, timeSec: Float) {
+            val rows = peekerArt.size
+            val cols = peekerArt[0].length
+            val peekW = cols * cellW
+            val peekH = rows * cellH
+            val breatheY = sin(timeSec * 1.2f) * (cellH * 0.14f)
+            val originX = (width - peekW) * 0.5f
+            val originY = height - peekH + cellH * 1.4f + breatheY
+            catBounds.set(originX, originY - cellH, originX + peekW, height.toFloat())
+
+            val furAlpha = if (lockAmoledDim) 185 else 255
+            for (r in 0 until rows) {
+                val line = peekerArt[r]
+                for (c in line.indices) {
+                    val ch = line[c]
+                    if (ch == ' ') continue
+                    paint.color = getCharColor(ch, r, c)
+                    paint.alpha = furAlpha
+                    canvas.drawText(ch.toString(), originX + c * cellW, originY + r * cellH, paint)
+                }
+            }
+            paint.alpha = 255
+
+            // Glowing eyes peeking from bottom edge, following phone tilt!
+            targetLookX = if (tiltEnabled) tiltX else sin(timeSec * 0.5f) * 0.6f
+            targetLookY = if (tiltEnabled) tiltY else -0.25f
+            lookX += (targetLookX - lookX) * min(1f, dt * 8f)
+            lookY += (targetLookY - lookY) * min(1f, dt * 8f)
+            drawEye(canvas, originX, originY, 13, 12, forceSleep = false, drowsy = false)
+            drawEye(canvas, originX, originY, 30, 12, forceSleep = false, drowsy = false)
+
+            if (showCaption && lockCustomNote.isNotEmpty()) {
+                paint.color = palette.whisker
+                paint.alpha = 125
+                val capW = paint.measureText(lockCustomNote)
+                canvas.drawText(lockCustomNote, originX + (peekW - capW) * 0.5f, originY - cellH * 0.8f, paint)
+                paint.alpha = 255
+            }
+        }
+
+        private fun drawFloatingZzz(canvas: Canvas, dt: Float) {
+            val zIter = zzz.iterator()
+            while (zIter.hasNext()) {
+                val z = zIter.next()
+                z.x += z.vx * dt
+                z.y += z.vy * dt
+                z.life -= dt * 0.42f
+                if (z.life <= 0f) {
+                    zIter.remove()
+                    continue
+                }
+                paint.color = palette.accent
+                paint.alpha = (z.life * 215).toInt().coerceIn(0, 255)
+                canvas.drawText(z.glyph, z.x, z.y, paint)
+            }
+            paint.alpha = 255
+        }
+
+        private fun drawShiero(canvas: Canvas, dt: Float, timeSec: Float, now: Long, isLockedNow: Boolean) {
+            val isSleeping = isLockedNow
+            if (!isSleeping) peekTimer = 0f
+            if (peekTimer > 0f) peekTimer = max(0f, peekTimer - dt)
+
+            if (isSleeping && lockPose == "loaf") {
+                drawLockLoaf(canvas, dt, timeSec, now)
+                return
+            }
+            if (isSleeping && lockPose == "peeker") {
+                drawLockPeeker(canvas, dt, timeSec)
+                return
+            }
             val isLowBattery = batteryMoodEnabled && !isCharging && batteryPct <= 15
             val isCozyCharging = batteryMoodEnabled && isCharging
 
@@ -941,8 +1125,8 @@ class ShieroWallpaperService : WallpaperService() {
                 }
             }
 
-            // Eyes
-            if (isSleeping) {
+            // Eyes (Night Guard keeps glowing eyes awake on lock screen!)
+            if (isSleeping && lockPose != "guard") {
                 drawEye(canvas, originX, originY, 13, 12, forceSleep = peekTimer <= 0f)
                 drawEye(canvas, originX, originY, 30, 12, forceSleep = true)
             } else {
@@ -1033,6 +1217,8 @@ class ShieroWallpaperService : WallpaperService() {
                 paint.alpha = 120
                 val caption = when {
                     isSleeping && peekTimer > 0f -> "$lowerName heard you..."
+                    isSleeping && lockCustomNote.isNotEmpty() -> lockCustomNote
+                    isSleeping && lockPose == "guard" -> "$lowerName is watching..."
                     isSleeping -> "z  z  z  ·  $spacedName"
                     yawnTimer > 0f -> "~ big yawn ~"
                     petTimer > 0f -> "~ purr... $lowerName likes that ~"

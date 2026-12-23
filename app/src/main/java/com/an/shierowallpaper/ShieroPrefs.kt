@@ -32,6 +32,10 @@ object ShieroPrefs {
     const val KEY_FPS = "fps_cap"
     const val KEY_TILT = "tilt_enabled"
     const val KEY_LOCK_SLEEP = "lock_sleep_enabled"
+    const val KEY_LOCK_POSE = "lock_pose"
+    const val KEY_LOCK_AMOLED = "lock_amoled_dim"
+    const val KEY_LOCK_FX = "lock_fx_mode"
+    const val KEY_LOCK_NOTE = "lock_custom_note"
     const val KEY_BATTERY_MOOD = "battery_mood_enabled"
     const val KEY_CAT_NAME = "cat_name"
     const val KEY_SHOW_CAPTION = "show_caption"
@@ -149,6 +153,20 @@ object ShieroPrefs {
         "minimal" to "Minimal"
     )
 
+    val LOCK_POSES = listOf(
+        "loaf" to "Curled-Up Loaf (Sleeping Zzz)",
+        "peeker" to "Bottom Peeker (Clean Clock Space)",
+        "guard" to "Night Guard (Calm Glowing Eyes)"
+    )
+
+    val LOCK_FX_MODES = listOf(
+        "same" to "Same as Home Screen",
+        "minimal" to "Minimal (Clean)",
+        "stars" to "Night Stars",
+        "snow" to "Winter Snow",
+        "fireflies" to "Fireflies"
+    )
+
     val FPS_OPTIONS = listOf(15, 30, 60)
 
     val SCALE_OPTIONS = listOf(
@@ -197,6 +215,22 @@ object ShieroPrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_FX, "auto") ?: "auto"
 
+    fun getLockPose(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LOCK_POSE, "loaf") ?: "loaf"
+
+    fun isLockAmoledDim(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LOCK_AMOLED, true)
+
+    fun getLockFxMode(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LOCK_FX, "stars") ?: "stars"
+
+    fun getLockNote(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_LOCK_NOTE, "")?.trim().orEmpty().take(36)
+
     fun getFpsCap(context: Context): Int =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_FPS, 30)
@@ -217,7 +251,7 @@ object ShieroPrefs {
 
     fun getLockYPct(context: Context): Int =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getInt(KEY_LOCK_Y, 63).coerceIn(35, 80)
+            .getInt(KEY_LOCK_Y, 64).coerceIn(35, 80)
 
     fun getCatName(context: Context): String {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
