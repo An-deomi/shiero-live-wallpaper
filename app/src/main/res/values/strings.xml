@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shiero Wallpaper</string>
+    <string name="wallpaper_description">Interactive ASCII wallpaper of Shiero the tabby cat whose eyes follow your touch and phone tilt.</string>
+</resources>
